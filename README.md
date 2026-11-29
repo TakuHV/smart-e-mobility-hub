@@ -203,7 +203,7 @@ Timing reminders, the 3-hour overdue-trip warning and parking/charging overstay 
 
 ## Tests and verification
 
-Run the backend workflow tests from the project root (`node --test server/test/*.test.js`, 58 tests, each run uses an in-memory database from `server/testSetup.js`, so the demo data is untouched):
+Run the backend workflow tests from the project root (`node --test server/test/*.test.js`, 61 tests, each run uses an in-memory database from `server/testSetup.js`, so the demo data is untouched):
 
 ```bash
 npm test

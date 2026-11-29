@@ -215,7 +215,7 @@ test('UC-023 charging what-if follows the Smart Charging rules: shared vehicles 
   assert.equal(r.projectedRefusedRequests,personal.length-accepted.length);
   assert.ok(r.projectedRefusedRequests>0);
   assert.equal(r.holdingUsablePlaces,3);
-  assert.match(r.summary,/refused because the Holding area/);
+  assert.match(r.summary,/turned away \(waiting area full\)/);
   // Live data is unchanged.
   assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM charging_requests WHERE hub_id=? AND status='Charging'`).get(hubId).n,5);
 });

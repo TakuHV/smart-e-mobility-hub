@@ -667,48 +667,40 @@ function simulate(scenarioType, baseline, parameters) {
 const pctWeights = w => `${Math.round(w.need * 100)}/${Math.round(w.urgency * 100)}/${Math.round(w.waiting * 100)}`;
 
 function buildSummary(type, r, parameters) {
+  const tail = ' Real data is not changed.';
+  const late = n => `${n} late`;
   if (type === 'arrival_surge') {
     const parts = [];
     if (parameters.personalArrivals) {
-      parts.push(`${parameters.personalArrivals} personal vehicle(s) arrive to park: Personal-slot occupancy reaches ${r.projectedPersonalSlotOccupancyPercent}% (${r.personalOccupancyLevel})${r.unservedPersonalVehicles ? ` and ${r.unservedPersonalVehicles} find no free Personal slot` : ''}.`);
+      parts.push(`Personal slots: ${r.currentPersonalSlotOccupancyPercent}% → ${r.projectedPersonalSlotOccupancyPercent}% full${r.unservedPersonalVehicles ? `, ${r.unservedPersonalVehicles} vehicle(s) find no space` : ''}.`);
     }
     if (parameters.sharedReturns) {
-      parts.push(`${parameters.sharedReturns} shared vehicle(s) are returned here: Shared-slot occupancy reaches ${r.projectedSharedSlotOccupancyPercent}% (${r.sharedOccupancyLevel})${r.unservedSharedVehicles ? ` and ${r.unservedSharedVehicles} cannot be returned (no free Shared slot)` : ''}.`
-        + `${r.sharedReserveBroken ? ` Only ${Math.max(0, r.projectedFreeSharedSlots)} Shared slot(s) stay free, fewer than the ${r.sharedReturnReserveSlots} kept for returns (BR-40).` : ''}`
-        + ` ${r.projectedAvailableSharedVehicles} shared vehicle(s) would be available at this Hub.`);
+      parts.push(`Shared slots: ${r.currentSharedSlotOccupancyPercent}% → ${r.projectedSharedSlotOccupancyPercent}% full${r.unservedSharedVehicles ? `, ${r.unservedSharedVehicles} vehicle(s) cannot be returned` : ''}${r.sharedReserveBroken ? `, fewer than ${r.sharedReturnReserveSlots} kept empty for returns` : ''}.`);
     }
-    return `${parts.join(' ')} This is a simulated forecast, not a live status change.`;
+    return parts.join(' ') + tail;
   }
   if (type === 'booking_rush') {
-    const unserved = r.unservedBookings ? ` ${r.unservedBookings} booking(s) find no bookable vehicle.` : '';
-    return `${r.bookingRequests} shared-vehicle booking(s) at ${r.hubName}: ${r.servedBookings} can be served from ${r.currentBookableSharedVehicles} bookable vehicle(s) (Available, at least ${r.minimumBatteryToBookPercent}% battery).${unserved}`
-      + ` ${r.projectedBookableSharedVehicles} of ${r.sharedFleetAtHub} shared vehicle(s) stay bookable (${r.vehicleAvailabilityLevel}; shortage at ${r.shortageThresholdPercent}% of the fleet or less).`
-      + ` Booked vehicles free their Shared slots: occupancy goes from ${r.currentSharedSlotOccupancyPercent}% to ${r.projectedSharedSlotOccupancyPercent}%. This is a simulated forecast, not a live status change.`;
+    return `${r.servedBookings} of ${r.bookingRequests} bookings get a vehicle. ${r.projectedBookableSharedVehicles} of ${r.sharedFleetAtHub} vehicles are left to book.${tail}`;
   }
   if (type === 'parking_surge' || type === 'capacity_pressure') {
-    const start = type === 'capacity_pressure' ? `Starting from at least ${parameters.startOccupancyPercent}% occupancy, the` : 'The';
-    const unserved = r.unservedVehicles ? ` ${r.unservedVehicles} vehicle(s) would find no free ${r.affectedSlotType} slot.` : '';
-    return `${start} simulated ${r.affectedSlotType}-slot occupancy reaches ${r.affectedSlotType === 'Shared' ? r.projectedSharedSlotOccupancyPercent : r.projectedPersonalSlotOccupancyPercent}% (${r.occupancyLevel}).${unserved} This is a simulated forecast, not a live status change.`;
+    const percent = r.affectedSlotType === 'Shared' ? r.projectedSharedSlotOccupancyPercent : r.projectedPersonalSlotOccupancyPercent;
+    const start = type === 'capacity_pressure' ? `Starting ${parameters.startOccupancyPercent}% full, ` : '';
+    return `${start}${r.affectedSlotType} slots reach ${percent}%${r.unservedVehicles ? ` and ${r.unservedVehicles} vehicle(s) find no space` : ''}.${tail}`;
   }
   if (type === 'charger_outage' || type === 'charging_demand') {
-    const demand = parameters.demandDelta ? ` (${parameters.demandDelta} simulated, ${parameters.urgentSharePercent}% with a tight deadline)` : '';
-    const opening = type === 'charger_outage'
-      ? `${parameters.chargerOutageCount} charger(s) (${r.outageChargerCodes.join(', ')}) are out of service: ${r.projectedConcurrentChargingCapacity} charger(s) can run under a ${r.hubPowerLimitKw} kW limit${r.projectedChargingQueue ? ` for ${r.projectedChargingQueue} request(s)${demand}` : ' and there is no live charging request'}.`
-      : `${r.projectedChargingQueue} charging request(s)${demand} share ${r.projectedConcurrentChargingCapacity} charger(s) under the Hub's ${r.hubPowerLimitKw} kW limit.`;
-    const refused = r.projectedRefusedRequests
-      ? ` ${r.projectedRefusedRequests} personal request(s) are refused because the Holding area has only ${r.holdingUsablePlaces} usable place(s) for waiting vehicles.` : '';
-    const shared = r.projectedDisplacedSharedSessions || r.projectedSharedStoppedForOthers
-      ? ` Shared vehicles give way ${r.projectedDisplacedSharedSessions + r.projectedSharedStoppedForOthers} time(s) (stop level or displacement).` : '';
+    const head = type === 'charger_outage'
+      ? `${parameters.chargerOutageCount} charger(s) broken (${r.outageChargerCodes.join(', ')}): ${r.projectedConcurrentChargingCapacity} can still run.`
+      : `${r.projectedChargingQueue} request(s) share ${r.projectedConcurrentChargingCapacity} charger(s).`;
     const wait = r.projectedLongestWaitMinutes === null ? ' Some requests never get a charger.'
-      : !r.projectedChargingQueue ? ' Add charging demand to see the effect on waiting.'
-      : r.projectedLongestWaitMinutes === 0 ? ' No personal request has to wait.'
-      : ` Personal requests wait ${r.projectedAverageWaitMinutes} min on average, ${r.projectedLongestWaitMinutes} min at most.`;
-    const late = r.projectedVehiclesWithUsageTime
-      ? ` ${r.projectedLateVehicles} of ${r.projectedVehiclesWithUsageTime} accepted vehicle(s) with a usage time would not be fully charged in time.` : '';
-    const compare = r.usesConfiguredWeights ? '' : ` With the configured weights the same demand gives ${r.configuredWeightsLateVehicles} late and ${r.configuredWeightsRefusedRequests} refused.`;
-    return `${opening} Scheduler weights need/urgency/waiting = ${pctWeights(r.weights)}.${refused}${shared}${wait}${late}${compare} Live requests are unchanged.`;
+      : !r.projectedChargingQueue ? ' There is nothing to charge: add requests.'
+      : ` Average wait ${r.projectedAverageWaitMinutes} min.`;
+    const lateText = r.projectedVehiclesWithUsageTime ? ` ${late(r.projectedLateVehicles)}.` : '';
+    const refused = r.projectedRefusedRequests ? ` ${r.projectedRefusedRequests} turned away (waiting area full).` : '';
+    const compare = r.usesConfiguredWeights ? ''
+      : ` With the current weights: ${late(r.configuredWeightsLateVehicles)}, ${r.configuredWeightsRefusedRequests} turned away.`;
+    return `${head}${wait}${lateText}${refused}${compare}${tail}`;
   }
-  return `${r.projectedAvailableSharedVehicles} shared vehicle(s) would be available at this Hub and its Shared-slot occupancy reaches ${r.projectedSharedSlotOccupancyPercent}% (${r.occupancyLevel}). The scenario highlights a possible distribution imbalance.`;
+  return `${r.projectedAvailableSharedVehicles} shared vehicle(s) at this Hub; Shared slots ${r.projectedSharedSlotOccupancyPercent}% full.${tail}`;
 }
 
 // Only a scenario that shows pressure produces a recommendation; a run without one says so in its summary.
@@ -718,14 +710,14 @@ function buildRecommendations(type, baseline, results, parameters) {
     const recommendations = [];
     if (results.projectedLongestWaitMinutes !== 0 || results.projectedLateVehicles > 0 || results.projectedRefusedRequests > 0) {
       recommendations.push({
-        type: 'ADJUST_CHARGING', title: 'Review the smart charging schedule',
-        description: 'Pass a proposed charging-schedule adjustment to UC-022 for current-state validation.',
+        type: 'ADJUST_CHARGING', title: 'Check the charging schedule',
+        description: `Ask the Operator to review the charging queue at ${baseline.hub.name} (UC-022).`,
         benefit: results.projectedLateVehicles || results.projectedRefusedRequests
-          ? `Helps ${[results.projectedLateVehicles && `the ${results.projectedLateVehicles} vehicle(s) that would not be ready in time`,
-              results.projectedRefusedRequests && `the ${results.projectedRefusedRequests} refused request(s)`].filter(Boolean).join(' and ')}.`
+          ? `Could help ${[results.projectedLateVehicles && `${results.projectedLateVehicles} late vehicle(s)`,
+              results.projectedRefusedRequests && `${results.projectedRefusedRequests} turned away`].filter(Boolean).join(' and ')}.`
           : results.projectedLongestWaitMinutes === null
-            ? 'No charger can run in the scenario: the waiting requests need another plan.'
-            : `Helps reduce a simulated wait of up to ${results.projectedLongestWaitMinutes} minutes.`,
+            ? 'No charger can run: another plan is needed.'
+            : `Could shorten a wait of up to ${results.projectedLongestWaitMinutes} min.`,
         payload: { hubId, affectedHub: baseline.hub.name, projectedQueue: results.projectedChargingQueue,
           concurrentCapacity: results.projectedConcurrentChargingCapacity, longestWaitMinutes: results.projectedLongestWaitMinutes,
           lateVehicles: results.projectedLateVehicles, refusedRequests: results.projectedRefusedRequests }
@@ -736,9 +728,9 @@ function buildRecommendations(type, baseline, results, parameters) {
     if (!results.usesConfiguredWeights && notServed < notServedConfigured) {
       recommendations.push({
         // Same type as other charging-schedule changes (UC-022; the recommendations table allows three types); payload.kind tells them apart.
-        type: 'ADJUST_CHARGING', title: 'Review the Charging Scheduler weights',
-        description: `With weights need/urgency/waiting = ${pctWeights(results.weights)} the simulation has ${notServed} vehicle(s) late or refused instead of ${notServedConfigured} with the configured ${pctWeights(configuredWeights())}. An Admin decides whether to change charging.scheduler.weights in Settings.`,
-        benefit: `${notServedConfigured - notServed} fewer vehicle(s) late or refused in this scenario.`,
+        type: 'ADJUST_CHARGING', title: 'Use the tested weights',
+        description: `Weights ${pctWeights(results.weights)}: ${notServed} late or turned away. Current ${pctWeights(configuredWeights())}: ${notServedConfigured}. An Admin can change them in Settings.`,
+        benefit: `${notServedConfigured - notServed} fewer vehicle(s) late or turned away.`,
         payload: { kind: 'scheduler_weights', hubId, affectedHub: baseline.hub.name, testedWeights: results.weights, configuredWeights: configuredWeights(),
           lateWithTested: results.projectedLateVehicles, lateWithConfigured: results.configuredWeightsLateVehicles,
           refusedWithTested: results.projectedRefusedRequests, refusedWithConfigured: results.configuredWeightsRefusedRequests }
@@ -758,14 +750,14 @@ function buildRecommendations(type, baseline, results, parameters) {
       const needed = Math.min(results.sharedVehiclesToMove, results.projectedAvailableSharedVehicles);
       const target = needed > 0 ? bestReceivingHub(baseline.network, hubId, 'Shared') : null;
       const count = target ? Math.min(needed, target.room) : 0;
-      const partly = count < needed ? ` (${needed} would be needed; ${target?.name} can take only ${count} and stay below warning level)` : '';
+      const partly = count < needed ? ` ${needed} needed, only ${count} fit there.` : '';
       recommendations.push({
-        type: 'REDISTRIBUTE_VEHICLES', title: 'Move shared vehicles to another Hub',
+        type: 'REDISTRIBUTE_VEHICLES', title: 'Move shared vehicles away',
         description: target
-          ? `Prepare a proposed redistribution of ${count} shared vehicle(s) from ${baseline.hub.name} to ${target.name} for UC-018${partly}, so returns keep finding a Shared slot here (${results.sharedReturnReserveSlots} kept free for returns). The Operator validates source and destination capacity.`
-          : needed < 1 ? 'No available shared vehicle can be moved in the scenario. Review manually.'
-          : 'No other Hub can receive shared vehicles in the baseline without reaching warning level or losing its 10% return reserve. Review manually or redirect returns.',
-        benefit: `Frees Shared slots at ${baseline.hub.name}${results.unservedSharedVehicles ? ` for the ${results.unservedSharedVehicles} vehicle(s) that could not be returned` : ''}.`,
+          ? `Move ${count} vehicle(s) from ${baseline.hub.name} to ${target.name} (UC-018).${partly}`
+          : needed < 1 ? 'No vehicle can be moved. Check by hand.'
+          : 'No other Hub has room. Check by hand.',
+        benefit: `Frees Shared slots at ${baseline.hub.name} for returns.`,
         payload: { sourceHubId: hubId, sourceHubName: baseline.hub.name, targetHubId: target?.id ?? null, targetHubName: target?.name ?? null,
           vehicleCount: count, neededVehicles: needed }
       });
@@ -784,11 +776,11 @@ function redirectRecommendation(baseline, slotType, unserved, projectedOccupancy
   const hubId = baseline.hub.id;
   const target = pickDestinationHub(baseline.network, hubId, slotType, Math.max(1, unserved));
   return {
-    type: 'REDIRECT_USERS', title: 'Review an alternative-Hub advisory',
+    type: 'REDIRECT_USERS', title: 'Send students to another Hub',
     description: target
-      ? `Pass a proposed redirect advisory towards ${target.name} to UC-020 for ${slotType} parking; the target Hub is checked again for warning level and free capacity.`
-      : 'No other Hub is below warning level with free capacity in the baseline. Review manually.',
-    benefit: 'May guide students toward Hubs with available capacity.',
+      ? `Ask students to park at ${target.name} (UC-020).`
+      : 'No other Hub has space. Check by hand.',
+    benefit: 'Students find a free space faster.',
     payload: { sourceHubId: hubId, targetHubId: target?.id ?? null, targetHubName: target?.name ?? null, slotType, projectedOccupancy, level }
   };
 }
@@ -807,15 +799,15 @@ function bookingRushRecommendations(baseline, r) {
   const donor = pickDonorHub(baseline.network, hubId);
   const count = Math.min(needed, room, donor?.spare ?? 0);
   const limit = count >= needed ? ''
-    : count === room ? `; limited by the ${room} Shared slot(s) free at ${hubName} after keeping ${r.sharedReturnReserveSlots} for returns`
-    : `; limited by the ${donor.spare} vehicle(s) ${donor.name} can give without a shortage of its own`;
+    : count === room ? ` ${needed} needed, only ${count} free space(s) here.`
+    : ` ${needed} needed, ${donor.name} can spare only ${count}.`;
   recommendations.push({
-    type: 'REDISTRIBUTE_VEHICLES', title: 'Bring shared vehicles to this Hub before the rush',
+    type: 'REDISTRIBUTE_VEHICLES', title: 'Bring vehicles here before the rush',
     description: donor && count > 0
-      ? `Prepare a proposed redistribution of ${count} shared vehicle(s) from ${donor.name} to ${hubName} for UC-018, before the rush (${needed} needed${limit}). ${donor.name} keeps more than ${r.shortageThresholdPercent}% of its fleet bookable. The Operator validates source and destination capacity.`
-      : !donor ? 'No other open Hub can give bookable shared vehicles without a shortage of its own. Review manually.'
-      : `${hubName} has no free Shared slot for incoming vehicles after keeping ${r.sharedReturnReserveSlots} for returns. Review manually or point students to another Hub.`,
-    benefit: count > 0 ? `Up to ${count} more booking(s) could be served at ${hubName}.` : 'Shows that redistribution alone cannot absorb this rush.',
+      ? `Move ${count} vehicle(s) from ${donor.name} to ${hubName} (UC-018).${limit}`
+      : !donor ? 'No other Hub can spare vehicles. Check by hand.'
+      : `${hubName} has no free slot for more vehicles. Send students elsewhere instead.`,
+    benefit: count > 0 ? `Up to ${count} more booking(s) at ${hubName}.` : 'Moving vehicles alone is not enough.',
     payload: { direction: 'into_affected_hub', sourceHubId: donor && count > 0 ? donor.id : null, sourceHubName: donor?.name ?? null,
       targetHubId: hubId, targetHubName: hubName, vehicleCount: count, neededVehicles: needed }
   });
@@ -824,11 +816,11 @@ function bookingRushRecommendations(baseline, r) {
       .filter(h => h.id !== hubId && h.status === 'Open' && (h.bookableSharedVehicles ?? 0) > 0)
       .sort((a, b) => b.bookableSharedVehicles - a.bookableSharedVehicles || String(a.id).localeCompare(String(b.id)))[0] ?? null;
     recommendations.push({
-      type: 'REDIRECT_USERS', title: 'Point students to a Hub with bookable vehicles',
+      type: 'REDIRECT_USERS', title: 'Send students to another Hub',
       description: target
-        ? `Pass a proposed advisory to UC-020: students who cannot book at ${baseline.hub.name} are asked to use ${target.name} (${target.bookableSharedVehicles} bookable vehicle(s) in the baseline). The target Hub is checked again before sending.`
-        : 'No other open Hub has a bookable shared vehicle in the baseline. Review manually.',
-      benefit: `May serve the ${r.unservedBookings} booking(s) that find no vehicle here while vehicles are being moved.`,
+        ? `Ask students to book at ${target.name}, which has ${target.bookableSharedVehicles} free vehicles (UC-020).`
+        : 'No other Hub has a free vehicle. Check by hand.',
+      benefit: `Helps the ${r.unservedBookings} student(s) who find no vehicle here.`,
       payload: { kind: 'booking', sourceHubId: hubId, targetHubId: target?.id ?? null, targetHubName: target?.name ?? null,
         slotType: 'Shared', unservedBookings: r.unservedBookings }
     });
@@ -846,7 +838,7 @@ export function runSimulation({ user, hubId, scenarioType: requestedType, ...raw
   const parameters = readParameters(scenarioType, input, baseline);
   const results = simulate(scenarioType, baseline, parameters);
   const recommendations = buildRecommendations(scenarioType, baseline, results, parameters);
-  if (!recommendations.length) results.summary += ' No coordination recommendation is needed for this scenario.';
+  if (!recommendations.length) results.summary += ' No action needed.';
   const now = nowIso();
   transaction(() => {
     db.prepare(`INSERT INTO simulation_runs

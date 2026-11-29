@@ -42,7 +42,9 @@ export default function BookFlow({ onClose }) {
   const minBattery = limits?.minimumBatteryToBookPercent ?? 30;
   const hubName = id => data.hubs.find(h => h.id === id)?.name || '';
   const freeSlotsAt = id => data.slots.filter(s => s.hub_id === id && s.status === 'Available').length;
-  const vehiclesAt = id => data.vehicles.filter(v => v.hub_id === id && v.status === 'Available' && v.battery_level >= minBattery);
+  // Highest battery first, so the best vehicle is at the top; equal batteries keep a stable order by plate.
+  const vehiclesAt = id => data.vehicles.filter(v => v.hub_id === id && v.status === 'Available' && v.battery_level >= minBattery)
+    .sort((a, b) => b.battery_level - a.battery_level || String(a.plate).localeCompare(String(b.plate), undefined, { numeric: true }));
 
   /* ---- Finished ---- */
   if (done) return <>

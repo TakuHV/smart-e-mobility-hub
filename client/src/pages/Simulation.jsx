@@ -14,11 +14,11 @@ import RefreshButton from '../components/RefreshButton';
  */
 
 const SCENARIOS = [
-  { id: 'arrival_surge', icon: '⇣', title: 'Arrival surge', text: 'Personal vehicles arrive to park and shared vehicles are returned here.' },
-  { id: 'capacity_pressure', icon: '▣', title: 'Hub nearly full', text: 'The Hub starts almost full, then more vehicles arrive.' },
-  { id: 'booking_rush', icon: '⇡', title: 'Booking rush', text: 'Many students book shared vehicles at this Hub.' },
-  { id: 'charging_demand', icon: '⚡', title: 'Charging rush', text: 'More charging requests; test other Scheduler weights.' },
-  { id: 'charger_outage', icon: '⨯', title: 'Charger outage', text: 'Chosen chargers fail; test a lower Power Limit and weights.' }
+  { id: 'arrival_surge', icon: '⇣', title: 'Arrival surge', text: 'Vehicles come to park or are returned.' },
+  { id: 'capacity_pressure', icon: '▣', title: 'Hub nearly full', text: 'Hub starts almost full, then more arrive.' },
+  { id: 'booking_rush', icon: '⇡', title: 'Booking rush', text: 'Many students book at once.' },
+  { id: 'charging_demand', icon: '⚡', title: 'Charging rush', text: 'Many charging requests at once.' },
+  { id: 'charger_outage', icon: '⨯', title: 'Charger outage', text: 'Some chargers stop working.' }
 ];
 // Runs stored before "Arrival surge" and "Vehicle imbalance" were merged keep their old name (they cannot be chosen any more).
 const LEGACY_SCENARIOS = [
@@ -34,9 +34,9 @@ const WEIGHT_PRESETS = [
   { id: 'fifo', label: 'Waited longest first', weights: { need: 20, urgency: 20, waiting: 60 } }
 ];
 const WEIGHT_PARTS = [
-  { key: 'need', label: 'Need', hint: 'lower battery ranks higher' },
-  { key: 'urgency', label: 'Urgency', hint: 'closer usage time ranks higher' },
-  { key: 'waiting', label: 'Waiting', hint: 'longer wait ranks higher' }
+  { key: 'need', label: 'Low battery', hint: 'emptier first' },
+  { key: 'urgency', label: 'Needed soon', hint: 'closer deadline first' },
+  { key: 'waiting', label: 'Waiting time', hint: 'waited longer first' }
 ];
 const toPercent = w => ({ need: Math.round(w.need * 100), urgency: Math.round(w.urgency * 100), waiting: Math.round(w.waiting * 100) });
 const weightText = w => (w ? `${Math.round(w.need * 100)}/${Math.round(w.urgency * 100)}/${Math.round(w.waiting * 100)}` : undefined);
@@ -45,19 +45,19 @@ const STALE_BASELINE_MINUTES = 30; // demo-clock minutes after which a run's bas
 
 // Comparison rows. `better` tells which direction is an improvement; null when it depends on the situation.
 const METRICS = {
-  projectedLateVehicles: { label: 'Vehicles not ready in time', better: 'lower', group: 'Charging' },
+  projectedLateVehicles: { label: 'Late vehicles', better: 'lower', group: 'Charging' },
   projectedOnTimePercent: { label: 'Ready on time (%)', better: 'higher', group: 'Charging' },
   projectedAverageWaitMinutes: { label: 'Average wait (min)', better: 'lower', group: 'Charging' },
-  projectedRefusedRequests: { label: 'Refused (Holding full)', better: 'lower', group: 'Charging' },
-  projectedTightDeadlineAverageWaitMinutes: { label: 'Average wait, tight deadline (min)', better: 'lower', group: 'Charging' },
-  projectedUrgentAverageWaitMinutes: { label: 'Average wait, tight deadline (min)', better: 'lower', group: 'Charging' },
+  projectedRefusedRequests: { label: 'Turned away (waiting area full)', better: 'lower', group: 'Charging' },
+  projectedTightDeadlineAverageWaitMinutes: { label: 'Average wait, urgent (min)', better: 'lower', group: 'Charging' },
+  projectedUrgentAverageWaitMinutes: { label: 'Average wait, urgent (min)', better: 'lower', group: 'Charging' },
   projectedLongestWaitMinutes: { label: 'Longest wait (min)', better: 'lower', group: 'Charging' },
   projectedChargingQueue: { label: 'Charging requests', better: null, group: 'Charging' },
-  projectedConcurrentChargingCapacity: { label: 'Chargers running at once', better: 'higher', group: 'Charging' },
+  projectedConcurrentChargingCapacity: { label: 'Chargers running', better: 'higher', group: 'Charging' },
   hubPowerLimitKw: { label: 'Hub Power Limit (kW)', better: null, group: 'Charging' },
-  configuredWeightsLateVehicles: { label: 'Not ready in time with configured weights', better: 'lower', group: 'Charging' },
-  configuredWeightsRefusedRequests: { label: 'Refused with configured weights', better: 'lower', group: 'Charging' },
-  projectedDisplacedSharedSessions: { label: 'Shared vehicles displaced', better: null, group: 'Charging' },
+  configuredWeightsLateVehicles: { label: 'Late, with current weights', better: 'lower', group: 'Charging' },
+  configuredWeightsRefusedRequests: { label: 'Turned away, with current weights', better: 'lower', group: 'Charging' },
+  projectedDisplacedSharedSessions: { label: 'Shared vehicles that gave their charger', better: null, group: 'Charging' },
   projectedPersonalSlotOccupancyPercent: { label: 'Personal slot occupancy (%)', better: 'lower', group: 'Parking' },
   projectedSharedSlotOccupancyPercent: { label: 'Shared slot occupancy (%)', better: 'lower', group: 'Parking' },
   unservedVehicles: { label: 'Vehicles without a free slot', better: 'lower', group: 'Parking' },
@@ -100,36 +100,36 @@ function headlineMetrics(run) {
   const p = run.parameters || {};
   if (run.scenario_type === 'booking_rush') {
     return [
-      { label: 'Bookable shared EVs', then: r.projectedBookableSharedVehicles, now: r.currentBookableSharedVehicles, better: 'higher', show: count,
-        sub: `of ${r.sharedFleetAtHub} shared vehicles here` },
-      { label: 'Bookings without a vehicle', then: r.unservedBookings, now: 0, better: 'lower', show: count, sub: `${r.servedBookings} of ${r.bookingRequests} served` },
-      { label: 'Vehicle availability', then: r.vehicleAvailabilityLevel, now: r.currentVehicleAvailabilityLevel, show: levelBadge,
-        sub: `shortage at ${r.shortageThresholdPercent}% of the fleet or less` },
-      { label: 'Shared occupancy', then: r.projectedSharedSlotOccupancyPercent, now: r.currentSharedSlotOccupancyPercent, show: pct, sub: 'booked vehicles free their slots' }
+      { label: 'Vehicles left to book', then: r.projectedBookableSharedVehicles, now: r.currentBookableSharedVehicles, better: 'higher', show: count,
+        sub: `of ${r.sharedFleetAtHub} at this Hub` },
+      { label: 'No vehicle for them', then: r.unservedBookings, now: 0, better: 'lower', show: count, sub: `${r.servedBookings} of ${r.bookingRequests} served` },
+      { label: 'Vehicles left', then: r.vehicleAvailabilityLevel, now: r.currentVehicleAvailabilityLevel, show: levelBadge,
+        sub: `short at ${r.shortageThresholdPercent}% or less` },
+      { label: 'Shared occupancy', then: r.projectedSharedSlotOccupancyPercent, now: r.currentSharedSlotOccupancyPercent, show: pct, sub: 'booked vehicles leave' }
     ];
   }
   if (run.scenario_type === 'arrival_surge') {
     const rows = [];
     if (p.personalArrivals) rows.push(
-      { label: 'Personal occupancy', then: r.projectedPersonalSlotOccupancyPercent, now: r.currentPersonalSlotOccupancyPercent, better: 'lower', show: pct, sub: `+${p.personalArrivals} arriving to park` },
-      { label: 'No Personal slot', then: r.unservedPersonalVehicles, now: 0, better: 'lower', show: count });
+      { label: 'Personal occupancy', then: r.projectedPersonalSlotOccupancyPercent, now: r.currentPersonalSlotOccupancyPercent, better: 'lower', show: pct, sub: `+${p.personalArrivals} coming` },
+      { label: 'No space', then: r.unservedPersonalVehicles, now: 0, better: 'lower', show: count });
     if (p.sharedReturns) rows.push(
       { label: 'Shared occupancy', then: r.projectedSharedSlotOccupancyPercent, now: r.currentSharedSlotOccupancyPercent, better: 'lower', show: pct, sub: `+${p.sharedReturns} returned` },
       { label: 'Cannot be returned', then: r.unservedSharedVehicles, now: 0, better: 'lower', show: count,
-        sub: `${Math.max(0, r.projectedFreeSharedSlots)} slot(s) free, ${r.sharedReturnReserveSlots} kept for returns` },
+        sub: `${Math.max(0, r.projectedFreeSharedSlots)} free (keep ${r.sharedReturnReserveSlots})` },
       { label: 'Shared EVs here', then: r.projectedAvailableSharedVehicles, now: r.currentAvailableSharedVehicles, show: count, sub: 'available' });
-    rows.push({ label: 'Level', then: r.occupancyLevel, now: r.currentOccupancyLevel, show: levelBadge, sub: `${r.affectedSlotType} slots, the worse type` });
+    rows.push({ label: 'Level', then: r.occupancyLevel, now: r.currentOccupancyLevel, show: levelBadge, sub: `${r.affectedSlotType} spaces` });
     return rows;
   }
   if (isCharging(run.scenario_type)) {
     return [
-      { label: 'Not ready in time', then: r.projectedLateVehicles, now: r.currentLateVehicles, better: 'lower',
-        show: v => (v === undefined ? '—' : `${v}`), sub: r.projectedVehiclesWithUsageTime !== undefined ? `of ${r.projectedVehiclesWithUsageTime} accepted with a usage time` : '' },
-      ...(r.projectedRefusedRequests !== undefined ? [{ label: 'Refused (Holding full)', then: r.projectedRefusedRequests, now: r.currentRefusedRequests ?? 0, better: 'lower',
-        show: v => `${v ?? '—'}`, sub: `${r.holdingUsablePlaces} waiting place(s) in Holding` }] : []),
-      { label: 'Average wait', then: r.projectedAverageWaitMinutes, now: r.currentAverageWaitMinutes, better: 'lower', show: minutes, sub: 'personal requests' },
+      { label: 'Late', then: r.projectedLateVehicles, now: r.currentLateVehicles, better: 'lower',
+        show: v => (v === undefined ? '—' : `${v}`), sub: r.projectedVehiclesWithUsageTime !== undefined ? `of ${r.projectedVehiclesWithUsageTime} with a deadline` : '' },
+      ...(r.projectedRefusedRequests !== undefined ? [{ label: 'Turned away', then: r.projectedRefusedRequests, now: r.currentRefusedRequests ?? 0, better: 'lower',
+        show: v => `${v ?? '—'}`, sub: `waiting area: ${r.holdingUsablePlaces} place(s)` }] : []),
+      { label: 'Average wait', then: r.projectedAverageWaitMinutes, now: r.currentAverageWaitMinutes, better: 'lower', show: minutes, sub: 'student requests' },
       { label: 'Longest wait', then: r.projectedLongestWaitMinutes, now: r.currentLongestWaitMinutes, better: 'lower', show: minutes },
-      { label: 'Chargers at once', then: r.projectedConcurrentChargingCapacity, now: r.currentConcurrentChargingCapacity, better: 'higher',
+      { label: 'Chargers running', then: r.projectedConcurrentChargingCapacity, now: r.currentConcurrentChargingCapacity, better: 'higher',
         show: v => `${v ?? '—'}`, sub: `limit ${r.hubPowerLimitKw} kW` }
     ];
   }
@@ -146,17 +146,17 @@ function headlineMetrics(run) {
 
 function parameterChips(p = {}) {
   return Object.entries({
-    'Extra demand': p.demandDelta || undefined,
-    'Personal arrivals': p.personalArrivals || undefined,
-    'Shared returns': p.sharedReturns || undefined,
+    'Extra': p.demandDelta || undefined,
+    'Coming to park': p.personalArrivals || undefined,
+    'Returned': p.sharedReturns || undefined,
     'Bookings': p.bookingRequests,
-    'Slot type': p.slotType,
+    'Spaces': p.slotType,
     'Starts at': p.startOccupancyPercent !== undefined ? `${p.startOccupancyPercent}%` : undefined,
-    'Tight deadline': p.urgentSharePercent !== undefined ? `${p.urgentSharePercent}%` : undefined,
-    'Sample': p.demandSeed,
-    'Chargers out': p.outageChargerCodes?.length ? p.outageChargerCodes.join(', ') : p.chargerOutageCount,
-    'Power limit': p.powerLimitKw ? `${p.powerLimitKw} kW` : undefined,
-    'Weights N/U/W': weightText(p.weights),
+    'Urgent': p.urgentSharePercent !== undefined ? `${p.urgentSharePercent}%` : undefined,
+    'Test data': p.demandSeed !== undefined ? `#${p.demandSeed}` : undefined,
+    'Broken': p.outageChargerCodes?.length ? p.outageChargerCodes.join(', ') : p.chargerOutageCount,
+    'Power': p.powerLimitKw ? `${p.powerLimitKw} kW` : undefined,
+    'Weights': weightText(p.weights),
     'Session': p.estimatedSessionMinutes ? `${p.estimatedSessionMinutes} min` : undefined
   }).filter(([, value]) => value !== undefined && value !== '');
 }
@@ -190,9 +190,9 @@ function HubSnapshot({ context }) {
     ['Personal slots', `${slots.Personal.free} free`, `${slots.Personal.percent}% used`],
     ['Shared slots', `${slots.Shared.free} free`, `${slots.Shared.percent}% used`],
     ['Chargers', `${context.concurrentChargingCapacity} / ${context.usableChargerCount}`, `limit ${context.hub.powerLimitKw} kW`],
-    ['Live charging', `${context.chargingQueue}`, context.sharedOnChargers !== undefined ? `${context.sharedOnChargers} shared on chargers` : 'live requests'],
-    ...(context.holding ? [['Holding', `${Math.max(0, context.holding.usable - context.holding.occupied)} / ${context.holding.usable}`, 'free waiting places']] : []),
-    ['Shared EVs', `${context.availableSharedVehicles}`, context.bookableSharedVehicles !== undefined
+    ['Charging now', `${context.chargingQueue}`, context.sharedOnChargers !== undefined ? `${context.sharedOnChargers} shared on chargers` : 'live requests'],
+    ...(context.holding ? [['Waiting area', `${Math.max(0, context.holding.usable - context.holding.occupied)} / ${context.holding.usable}`, 'free places']] : []),
+    ['Shared vehicles', `${context.availableSharedVehicles}`, context.bookableSharedVehicles !== undefined
       ? `${context.bookableSharedVehicles} bookable (≥${context.minimumBatteryToBookPercent}%)` : 'available']
   ];
   return <div className="sim-snapshot">
@@ -234,14 +234,19 @@ function OccupancyBar({ current, projected, warning, critical }) {
   </div>;
 }
 
+// Plain names for the vehicles in the simulated order (the stored labels stay the same).
+const vehicleName = label => String(label).replace(/^Live shared/, 'Shared vehicle').replace(/^Live personal/, 'Student vehicle').replace(/^Simulated #/, 'New request ');
+
 // Who gets a charger when, in the simulated order. Shared vehicles show what the Smart Charging rules did with them.
 function resultCell(t) {
-  if (t.outcome?.startsWith('refused')) return <span className="sim-late">✕ Refused (Holding full)</span>;
+  if (t.outcome?.startsWith('refused')) return <span className="sim-late">✕ Turned away</span>;
   if (t.kind === 'shared') {
-    const text = t.outcome === 'full' ? 'Full' : t.outcome === 'charging' || !t.outcome ? 'Charging' : t.outcome[0].toUpperCase() + t.outcome.slice(1);
+    // displaced / gave way = it left its charger for a student; stopped = it stopped at 90% for someone waiting.
+    const text = t.outcome === 'full' ? 'Full' : t.outcome === 'charging' || !t.outcome ? 'Charging'
+      : t.outcome.replace(/^(displaced|gave way) at/, 'Gave charger at').replace(/^stopped at/, 'Stopped at');
     return <span className="muted-text">{text}</span>;
   }
-  if (t.onTime === null) return <span className="muted-text">no usage time</span>;
+  if (t.onTime === null) return <span className="muted-text">no deadline</span>;
   return t.onTime ? <span className="sim-ok">✓ On time</span> : <span className="sim-late">✕ Late</span>;
 }
 
@@ -252,12 +257,12 @@ function ChargingOrder({ timeline }) {
   const late = timeline.filter(t => t.onTime === false).length;
   const refused = timeline.filter(t => t.outcome?.startsWith('refused')).length;
   return <div className="sim-order">
-    <div className="subsection-title section-gap-small"><strong>Simulated charging order</strong><span>{late} late · {refused} refused · {timeline.length} vehicles</span></div>
+    <div className="subsection-title section-gap-small"><strong>Who charges when</strong><span>{late} late · {refused} turned away · {timeline.length} vehicles</span></div>
     <div className="table-wrap"><table>
       <thead><tr><th>#</th><th>Vehicle</th><th className="num">Battery</th><th className="num">Needed in</th><th className="num">Waits</th><th className="num">Full in</th><th>Result</th></tr></thead>
       <tbody>{rows.map((t, index) => <tr key={t.id} className={t.onTime === false || t.outcome?.startsWith('refused') ? 'late' : t.kind === 'shared' ? 'shared' : ''}>
         <td>{index + 1}</td>
-        <td><strong>{t.label}</strong>{t.kind === 'shared' && <span className="sim-tag">shared</span>}{(t.tightDeadline ?? t.urgent) && <span className="sim-tag urgent">tight deadline</span>}{t.alreadyCharging && t.kind !== 'shared' && <span className="sim-tag">on a charger</span>}</td>
+        <td><strong>{vehicleName(t.label)}</strong>{t.kind === 'shared' && <span className="sim-tag">shared</span>}{(t.tightDeadline ?? t.urgent) && <span className="sim-tag urgent">urgent</span>}{t.alreadyCharging && t.kind !== 'shared' && <span className="sim-tag">on a charger</span>}</td>
         <td className="num">{t.battery}%</td>
         <td className="num">{t.dueInMinutes === null ? '—' : minutes(t.dueInMinutes)}</td>
         <td className="num">{t.outcome?.startsWith('refused') ? '—' : minutes(t.waitMinutes)}</td>
@@ -454,29 +459,29 @@ export default function Simulation({ user }) {
     if (isCharging(latestRun.scenario_type)) {
       if (r.projectedLateVehicles === undefined) return { tone: 'neutral', text: 'Stored before vehicle-level charging results existed.' };
       if (r.projectedLongestWaitMinutes === null) return { tone: 'critical', text: 'Some requests never get a charger.' };
-      if (r.projectedRefusedRequests > 0) return { tone: 'critical', text: `${r.projectedRefusedRequests} request(s) refused because Holding is full${r.projectedLateVehicles ? `, ${r.projectedLateVehicles} accepted vehicle(s) late` : ''}.` };
-      if (r.projectedLateVehicles > 0) return { tone: r.projectedOnTimePercent < 80 ? 'critical' : 'warning', text: `${r.projectedLateVehicles} of ${r.projectedVehiclesWithUsageTime} vehicles would not be ready in time.` };
-      if (!r.projectedChargingQueue) return { tone: 'neutral', text: 'No charging request to simulate — add charging demand.' };
-      return { tone: 'normal', text: 'Every personal request is accepted and ready in time.' };
+      if (r.projectedRefusedRequests > 0) return { tone: 'critical', text: `${r.projectedRefusedRequests} turned away (waiting area full)${r.projectedLateVehicles ? `, ${r.projectedLateVehicles} late` : ''}.` };
+      if (r.projectedLateVehicles > 0) return { tone: r.projectedOnTimePercent < 80 ? 'critical' : 'warning', text: `${r.projectedLateVehicles} of ${r.projectedVehiclesWithUsageTime} vehicles would be late.` };
+      if (!r.projectedChargingQueue) return { tone: 'neutral', text: 'Nothing to charge — add requests.' };
+      return { tone: 'normal', text: 'Everyone is charged in time.' };
     }
     if (latestRun.scenario_type === 'booking_rush') {
-      if (r.unservedBookings) return { tone: 'critical', text: `${r.unservedBookings} of ${r.bookingRequests} booking(s) would find no bookable vehicle.` };
-      if (r.vehicleAvailabilityLevel === 'Critical') return { tone: 'critical', text: 'Every booking is served, but no bookable vehicle would be left.' };
-      if (r.vehicleAvailabilityLevel === 'Warning') return { tone: 'warning', text: `Only ${r.projectedBookableSharedVehicles} bookable vehicle(s) would be left: shared vehicle shortage.` };
-      return { tone: 'normal', text: `Every booking is served; ${r.projectedBookableSharedVehicles} bookable vehicle(s) remain.` };
+      if (r.unservedBookings) return { tone: 'critical', text: `${r.unservedBookings} of ${r.bookingRequests} students find no vehicle.` };
+      if (r.vehicleAvailabilityLevel === 'Critical') return { tone: 'critical', text: 'Everyone gets a vehicle, but none are left.' };
+      if (r.vehicleAvailabilityLevel === 'Warning') return { tone: 'warning', text: `Only ${r.projectedBookableSharedVehicles} vehicle(s) left to book.` };
+      return { tone: 'normal', text: `Everyone gets a vehicle; ${r.projectedBookableSharedVehicles} left.` };
     }
     const level = r.occupancyLevel;
     if (latestRun.scenario_type === 'arrival_surge' && !r.unservedVehicles && r.sharedReserveBroken && level !== 'Critical') {
-      return { tone: 'warning', text: `Fewer Shared slots than the ${r.sharedReturnReserveSlots} kept for returns would stay free.` };
+      return { tone: 'warning', text: `Fewer than ${r.sharedReturnReserveSlots} spaces stay empty for returns.` };
     }
-    if (r.unservedVehicles) return { tone: 'critical', text: `${r.unservedVehicles} vehicle(s) would find no free slot.` };
-    return { tone: level === 'Critical' ? 'critical' : level === 'Warning' ? 'warning' : 'normal', text: `Occupancy stays ${level.toLowerCase()}.` };
+    if (r.unservedVehicles) return { tone: 'critical', text: `${r.unservedVehicles} vehicle(s) find no space.` };
+    return { tone: level === 'Critical' ? 'critical' : level === 'Warning' ? 'warning' : 'normal', text: level === 'Critical' ? 'The Hub is full.' : level === 'Warning' ? 'The Hub is almost full.' : 'Enough space.' };
   })();
   const affectedShared = r?.affectedSlotType === 'Shared' || latestRun?.scenario_type === 'vehicle_imbalance';
   const demandControls = scenarioType === 'charging_demand' || (scenarioType === 'charger_outage' && Number(outageDemand) > 0);
 
   return <>
-    <SectionHeader eyebrow="STRATEGIC PLANNING · UC-023 / UC-024 / UC-025" title="What-if Simulation" description="Try a situation on a copy of a Hub’s current state, compare the runs and send a recommendation to the right workflow. Live data never changes here." action={<RefreshButton onClick={() => { load(); loadContext(); }}/>}/>
+    <SectionHeader eyebrow="STRATEGIC PLANNING · UC-023 / UC-024 / UC-025" title="What-if Simulation" description="Test a situation on a copy of one Hub. Real data never changes." action={<RefreshButton onClick={() => { load(); loadContext(); }}/>}/>
     <Feedback error={error} success={success}/>
 
     <div className={`simulation-layout ${canRun ? '' : 'single'}`}>
@@ -497,53 +502,53 @@ export default function Simulation({ user }) {
             </div>
           </Step>
 
-          <Step number="3" title="Set the assumptions">
+          <Step number="3" title="Set the numbers">
             <div className="sim-fields">
               {scenarioType === 'capacity_pressure' && <label className="sim-field"><span>Hub starts at <b>{startOccupancyPercent}%</b> full</span>
                 <input type="range" min="50" max="100" step="5" value={startOccupancyPercent} onChange={e => setStartOccupancyPercent(Number(e.target.value))}/>
-                <small>Or fuller, if the Hub already is.</small></label>}
+                <small>Never less full than it is now.</small></label>}
               {scenarioType === 'arrival_surge' && <>
-                <NumberField label="Personal vehicles arriving to park" value={personalArrivals} onChange={setPersonalArrivals} min={0} max={200}
-                  hint={context ? `${context.slots.Personal.free} Personal slot(s) free now. 0 = none.` : ''}/>
-                <NumberField label="Shared vehicles returned to this Hub" value={sharedReturns} onChange={setSharedReturns} min={0} max={200}
-                  hint={context ? `${context.slots.Shared.free} Shared slot(s) free now; ${context.returnReserveSlots ?? 0} should stay free for returns. 0 = none.` : ''}/>
-                {arrivalInvalid && <small className="sim-error-text">Enter at least one arriving or returned vehicle.</small>}
+                <NumberField label="Vehicles coming to park" value={personalArrivals} onChange={setPersonalArrivals} min={0} max={200}
+                  hint={context ? `${context.slots.Personal.free} Personal spaces free now.` : ''}/>
+                <NumberField label="Shared vehicles returned here" value={sharedReturns} onChange={setSharedReturns} min={0} max={200}
+                  hint={context ? `${context.slots.Shared.free} Shared spaces free now (keep ${context.returnReserveSlots ?? 0} empty).` : ''}/>
+                {arrivalInvalid && <small className="sim-error-text">Enter at least one vehicle.</small>}
               </>}
-              {scenarioType === 'booking_rush' && <NumberField label="Shared-vehicle bookings at this Hub" value={bookingRequests} onChange={setBookingRequests} min={1} max={200}
-                hint={context?.bookableSharedVehicles !== undefined ? `${context.bookableSharedVehicles} of ${context.sharedFleet} shared vehicle(s) can be booked now (Available, at least ${context.minimumBatteryToBookPercent}% battery).` : ''}/>}
+              {scenarioType === 'booking_rush' && <NumberField label="Students booking at once" value={bookingRequests} onChange={setBookingRequests} min={1} max={200}
+                hint={context?.bookableSharedVehicles !== undefined ? `${context.bookableSharedVehicles} vehicles can be booked now.` : ''}/>}
               {['capacity_pressure', 'charging_demand'].includes(scenarioType) && <NumberField
-                label={isParking(scenarioType) ? 'Extra arriving vehicles' : 'Extra charging requests'}
+                label={isParking(scenarioType) ? 'Extra vehicles' : 'Extra charging requests'}
                 value={demandDelta} onChange={setDemandDelta} min={1} max={200}/>}
-              {isParking(scenarioType) && <div className="sim-field"><span>Slot type under pressure</span>
+              {isParking(scenarioType) && <div className="sim-field"><span>Which spaces?</span>
                 <div className="sim-segment small">{['Personal', 'Shared'].map(t => <button type="button" key={t} className={slotType === t ? 'active' : ''} onClick={() => setSlotType(t)}>{t}</button>)}</div></div>}
 
-              {scenarioType === 'charger_outage' && <div className="sim-field"><span>Chargers out of service</span>
+              {scenarioType === 'charger_outage' && <div className="sim-field"><span>Broken chargers</span>
                 {!context ? <small>Loading chargers…</small> : <div className="sim-charger-list">{context.chargers.map(c => <label key={c.id} className={`sim-charger ${outageChargerIds.includes(c.id) ? 'chosen' : ''} ${c.usable ? '' : 'disabled'}`}>
                   <input type="checkbox" disabled={!c.usable} checked={outageChargerIds.includes(c.id)} onChange={() => setOutageChargerIds(old => (old.includes(c.id) ? old.filter(x => x !== c.id) : [...old, c.id]))}/>
                   <b>{c.code}</b><small>{c.powerKw} kW{c.usable ? '' : ` · ${c.status}`}</small>
                 </label>)}</div>}
                 {outageInvalid && <small className="sim-error-text">Choose at least one charger.</small>}
               </div>}
-              {scenarioType === 'charger_outage' && <NumberField label="Hub Power Limit during the outage" value={powerLimitKw} onChange={setPowerLimitKw} min={0.5} max={1000} step={0.5}
-                placeholder={context ? `${context.hub.powerLimitKw}` : ''} suffix="kW" hint={context ? `Empty = the Hub’s own ${context.hub.powerLimitKw} kW.` : ''}/>}
-              {scenarioType === 'charger_outage' && <NumberField label="Extra charging requests during the outage" value={outageDemand} onChange={setOutageDemand} min={0} max={200}
-                hint="0 = only the live requests. Add demand to see who would be late."/>}
+              {scenarioType === 'charger_outage' && <NumberField label="Power limit" value={powerLimitKw} onChange={setPowerLimitKw} min={0.5} max={1000} step={0.5}
+                placeholder={context ? `${context.hub.powerLimitKw}` : ''} suffix="kW" hint={context ? `Empty = normal ${context.hub.powerLimitKw} kW.` : ''}/>}
+              {scenarioType === 'charger_outage' && <NumberField label="Extra charging requests" value={outageDemand} onChange={setOutageDemand} min={0} max={200}
+                hint="0 = only today’s requests."/>}
 
-              {demandControls && <div className="sim-field"><span>Requests with a tight deadline: <b>{urgentSharePercent}%</b></span>
+              {demandControls && <div className="sim-field"><span>Urgent requests: <b>{urgentSharePercent}%</b></span>
                 <input type="range" min="0" max="100" step="10" value={urgentSharePercent} onChange={e => setUrgentSharePercent(Number(e.target.value))}/>
-                <small>Tight deadline = at most 2 hours to spare after it could be fully charged. This is not the Scheduler’s class H.</small></div>}
-              {demandControls && <div className="sim-field"><span>Demand sample</span>
-                <div className="sim-seed"><b>#{demandSeed}</b><button type="button" className="button small ghost" onClick={() => setDemandSeed(s => (s % 9999) + 1)}>New sample</button></div>
-                <small>Keep the same sample to compare weights fairly: the vehicles stay the same, only the order changes.</small></div>}
+                <small>Urgent = needed less than 2 h after a full charge.</small></div>}
+              {demandControls && <div className="sim-field"><span>Test data</span>
+                <div className="sim-seed"><b>#{demandSeed}</b><button type="button" className="button small ghost" onClick={() => setDemandSeed(s => (s % 9999) + 1)}>Change</button></div>
+                <small>Keep the same test data when you compare weights.</small></div>}
             </div>
           </Step>
 
-          {isCharging(scenarioType) && <Step number="4" title="Scheduler weights" aside={<span className="sim-step-aside">how the queue is ranked</span>}>
+          {isCharging(scenarioType) && <Step number="4" title="Who charges first?" aside={<span className="sim-step-aside">Scheduler weights</span>}>
             <WeightsEditor weights={weights} onChange={setWeights} configured={configuredWeights}/>
           </Step>}
 
           <div className="sim-run-bar">
-            <input type="text" maxLength={80} value={label} onChange={e => setLabel(e.target.value)} placeholder="Run name (optional), e.g. Rush 20 · deadline first" aria-label="Run name"/>
+            <input type="text" maxLength={80} value={label} onChange={e => setLabel(e.target.value)} placeholder="Name this run (optional)" aria-label="Run name"/>
             <button className="button primary full" disabled={busy || !hubId || outageInvalid || weightsInvalid || arrivalInvalid}>{busy ? 'Simulating…' : 'Run simulation'} <span>→</span></button>
           </div>
         </form>
@@ -552,7 +557,7 @@ export default function Simulation({ user }) {
       <section className="card-surface padded run-results-panel" ref={resultRef}>
         {opening && <p className="helper-text">Opening the run…</p>}
         {!latestRun ? <div className="sim-empty-result">
-          <EmptyState title="No result yet" description={canRun ? 'Pick a Hub and a situation on the left and press Run simulation, or open a saved run below.' : 'Open a saved run below.'}/>
+          <EmptyState title="No result yet" description={canRun ? 'Choose a Hub and a situation, then press Run simulation.' : 'Open a saved run below.'}/>
           {canRun && <ol className="sim-howto"><li>Run one situation.</li><li>Press <b>Run again with changes</b> and change one value (for example the weights).</li><li>Tick both runs under <b>Saved runs</b> and compare.</li></ol>}
         </div> : <>
           <div className="sim-result-head">
@@ -589,15 +594,15 @@ export default function Simulation({ user }) {
           </>}
 
           {isCharging(latestRun.scenario_type) && r.weights && !r.usesConfiguredWeights && r.configuredWeightsLateVehicles !== undefined && <div className="sim-weight-compare">
-            <div><span>Configured weights{configuredWeights ? ` ${configuredWeights.need}/${configuredWeights.urgency}/${configuredWeights.waiting}` : ''}</span><b>{r.configuredWeightsLateVehicles} late{r.configuredWeightsRefusedRequests ? ` · ${r.configuredWeightsRefusedRequests} refused` : ''}</b><small>avg wait {minutes(r.configuredWeightsAverageWaitMinutes)}</small></div>
+            <div><span>Current weights{configuredWeights ? ` ${configuredWeights.need}/${configuredWeights.urgency}/${configuredWeights.waiting}` : ''}</span><b>{r.configuredWeightsLateVehicles} late{r.configuredWeightsRefusedRequests ? ` · ${r.configuredWeightsRefusedRequests} turned away` : ''}</b><small>avg wait {minutes(r.configuredWeightsAverageWaitMinutes)}</small></div>
             <em>→</em>
-            <div className="tested"><span>Tested weights {weightText(r.weights)}</span><b>{r.projectedLateVehicles} late{r.projectedRefusedRequests ? ` · ${r.projectedRefusedRequests} refused` : ''}</b><small>avg wait {minutes(r.projectedAverageWaitMinutes)}</small></div>
+            <div className="tested"><span>Tested weights {weightText(r.weights)}</span><b>{r.projectedLateVehicles} late{r.projectedRefusedRequests ? ` · ${r.projectedRefusedRequests} turned away` : ''}</b><small>avg wait {minutes(r.projectedAverageWaitMinutes)}</small></div>
           </div>}
 
           {isCharging(latestRun.scenario_type) && <ChargingOrder key={latestRun.id} timeline={r.chargingTimeline}/>}
 
           <div className="subsection-title section-gap-small"><strong>Recommendations</strong><span>{latestRun.recommendations.length} {latestRun.recommendations.length === 1 ? 'proposal' : 'proposals'}</span></div>
-          {latestRun.recommendations.length === 0 && <p className="helper-text sim-no-action">No action needed: the situation shows no pressure that needs a workflow.</p>}
+          {latestRun.recommendations.length === 0 && <p className="helper-text sim-no-action">No action needed.</p>}
           {baselineOld && latestRun.recommendations.some(rec => rec.status === 'Proposed') && <div className="feedback is-warning sim-inline-note">This run’s baseline is about {baselineAge} minutes old. Sending checks the current state anyway; consider running the situation again first.</div>}
           <div className="recommendation-list">{latestRun.recommendations.map(rec => {
             const needsTarget = rec.type === 'REDIRECT_USERS' || rec.type === 'REDISTRIBUTE_VEHICLES';
@@ -605,7 +610,7 @@ export default function Simulation({ user }) {
             const noTarget = needsTarget && (!rec.payload?.targetHubId || (rec.type === 'REDISTRIBUTE_VEHICLES' && !rec.payload?.sourceHubId));
             return <div className="recommendation-card" key={rec.id}>
               <div className="recommendation-heading"><div><span className="rec-type">{rec.payload?.kind === 'scheduler_weights' ? 'SCHEDULER WEIGHTS' : rec.type.replaceAll('_', ' ')}</span><strong>{rec.title}</strong></div><StatusBadge value={rec.status}/></div>
-              <p>{rec.description}</p><small>Expected benefit: {rec.projected_benefit}</small>
+              <p>{rec.description}</p><small>Benefit: {rec.projected_benefit}</small>
               {rec.status === 'Proposed' && canRun && <div className="button-row">
                 <button className="button small primary" disabled={noTarget} title={noTarget ? 'No Hub can give or receive vehicles or users in this scenario' : undefined} onClick={() => recommendationAction(rec.id, 'apply')}>Send to workflow</button>
                 <button className="button small ghost" onClick={() => recommendationAction(rec.id, 'decline')}>Decline</button>

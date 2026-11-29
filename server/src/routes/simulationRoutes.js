@@ -26,7 +26,8 @@ router.post('/runs', asyncRoute((req, res) => res.status(201).json({
   run: runSimulation({
     ...pick(req.body, ['hubId', 'scenarioType', 'demandDelta', 'chargerOutageCount', 'slotType',
       'powerLimitKw', 'label', 'startOccupancyPercent', 'outageChargerIds',
-      'weights', 'urgentSharePercent', 'demandSeed']),
+      'weights', 'urgentSharePercent', 'demandSeed',
+      'personalArrivals', 'sharedReturns', 'bookingRequests']),   // arrival_surge and booking_rush
     user: req.user
   })
 })));
