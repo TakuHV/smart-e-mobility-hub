@@ -6,7 +6,7 @@ import { jump, now as clockNow } from '../src/clock.js';
 import { config, resetConfig } from '../src/config.js';
 import { addUser, makeHub, addSlot, addCharger, addVehicle, row, notificationKinds, later } from './helpers.js';
 import { createBooking, pickupBooking, returnBooking, createPersonalVehicle, normalizeVnMotorcyclePlate } from '../src/services/vehicleService.js';
-import { createReservation } from '../src/services/parkingService.js';
+import { createReservation, arriveReservation, cancelReservation } from '../src/services/parkingService.js';
 import { createPersonalChargingRequest, connectPersonalVehicle, startMoveRequest, completeMoveRequest, calculatePriority, rankQueue, runScheduler, stopAutoMove, resumeAutoMove, previewPersonalCharging } from '../src/services/chargingService.js';
 import { runTimers, runCycle } from '../src/services/timerService.js';
 import { saveSettings, resetSettings, loadSavedSettings } from '../src/services/settingsService.js';
@@ -1028,4 +1028,36 @@ test('BR-59: 5 active points suspend new bookings, parking and charging until en
   // Just after the first point expires (the demo clock jumps at most one day at a time).
   for (let left = 14 * 24 * 60 - 5 * 60 + 1; left > 0; left -= 24 * 60) jump(Math.min(left, 24 * 60));
   assert.equal(getViolationSummary(student.id).isSuspended, false);
+});
+
+test('UC-008 early check-in: a student who arrives before the start time can check in; the end time stays the same', () => {
+  const student = addUser('Student');
+  const hub = makeHub();                       // open 00:00-23:59
+  const slot = addSlot(hub, 'Personal');
+  const car = addVehicle({ kind: 'personal', hubId: hub, ownerId: student.id, battery: 60 });
+  // 20:00 Vietnam time, so the period below is on one day whatever the time of the run.
+  const vnMinutes = (Math.floor(clockNow() / 60000) + 7 * 60) % (24 * 60);
+  jump(((20 * 60 - vnMinutes) + 24 * 60) % (24 * 60) || 24 * 60);
+  const at = minutes => new Date(clockNow() + minutes * 60000).toISOString();
+  const reservation = createReservation({ user: student, vehicleId: car.id, hubId: hub, slotId: slot, startAt: at(30), endAt: at(90) });
+  assert.equal(row('SELECT status FROM parking_slots WHERE id=?', slot).status, 'Reserved', 'the slot is held from the booking');
+  jump(10);                                    // 20 minutes early
+  const arrived = arriveReservation({ user: student, reservationId: reservation.id });
+  assert.equal(arrived.status, 'In Progress');
+  assert.equal(arrived.end_at, reservation.end_at, 'arriving early does not move the end time');
+  assert.equal(row('SELECT status FROM parking_slots WHERE id=?', slot).status, 'Occupied');
+  assert.equal(row('SELECT status FROM vehicles WHERE id=?', car.id).status, 'Parked');
+  const audit = JSON.parse(row(`SELECT details_json FROM audit_logs WHERE entity_id=? AND action='PERSONAL_VEHICLE_ARRIVED'`, reservation.id).details_json);
+  assert.deepEqual([audit.early, audit.minutesEarly], [true, 20]);
+  fail(() => cancelReservation({ user: student, reservationId: reservation.id }), 409);   // already in use
+
+  // A vehicle that still has a charging request cannot check in early (BR-24).
+  const other = addSlot(hub, 'Personal');
+  const bike = addVehicle({ kind: 'personal', hubId: hub, ownerId: student.id, battery: 60 });
+  const later = createReservation({ user: student, vehicleId: bike.id, hubId: hub, slotId: other, startAt: at(30), endAt: at(60) });
+  db.prepare(`INSERT INTO charging_requests (id,user_id,vehicle_id,hub_id,request_type,status,battery_level,registered_at,created_at)
+    VALUES (?,?,?,?, 'personal','Queued',40,?,?)`).run(`test-cr-${later.id}`, student.id, bike.id, hub, nowIso(), nowIso());
+  fail(() => arriveReservation({ user: student, reservationId: later.id }), 409);
+  assert.equal(row('SELECT status FROM parking_reservations WHERE id=?', later.id).status, 'Confirmed', 'a refused check-in changes nothing');
+  db.prepare('DELETE FROM charging_requests WHERE id=?').run(`test-cr-${later.id}`);
 });

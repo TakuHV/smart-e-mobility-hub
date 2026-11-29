@@ -137,7 +137,16 @@ export function arriveReservation({ user, reservationId }) {
     const now = nowIso();
     const reservation = loadReservationForActor(user, reservationId, 'Only the reservation owner can check in.');
     requireValue(reservation.status === 'Confirmed', 409, 'Only a Confirmed parking reservation can be checked in.');
-    requireValue(clockNow() >= Date.parse(reservation.start_at), 409, 'The reservation start time has not arrived yet.');
+    // A student who arrives before the start time may check in early (UC-008): the slot has been Reserved for them since
+    // the booking, and the end time and the arrival hold stay as booked. Two conditions keep this safe:
+    if (clockNow() < Date.parse(reservation.start_at)) {
+      const hub = db.prepare('SELECT * FROM hubs WHERE id=?').get(reservation.hub_id);
+      requireValue(hub?.status === 'Open' && inHubOperatingHours(hub, now), 409,
+        `The Hub is not open yet (${hub?.open_time}–${hub?.close_time}). Please check in from ${hub?.open_time} (BR-42).`);
+      // BR-24: the vehicle cannot be parked here while it still has a charging request.
+      const charging = db.prepare(`SELECT id FROM charging_requests WHERE vehicle_id=? AND status IN ('Queued','Assigned','Charging')`).get(reservation.vehicle_id);
+      requireValue(!charging, 409, 'This vehicle still has a charging request. Please check in at the start time (BR-24).');
+    }
 
     if (clockNow() > Date.parse(reservation.expires_at)) {
       // BR-12 / UC-008: not used in time -> Expired, the spot is released, 1 point (BR-52).
@@ -155,7 +164,8 @@ export function arriveReservation({ user, reservationId }) {
       .run(reservation.vehicle_id, now, reservation.slot_id);
     requireValue(slot.changes === 1, 409, 'The reserved slot is not available for this vehicle.');
     db.prepare(`UPDATE vehicles SET status='Parked', hub_id=?, updated_at=? WHERE id=?`).run(reservation.hub_id, now, reservation.vehicle_id);
-    auditChange('ParkingReservation', reservationId, 'PERSONAL_VEHICLE_ARRIVED', {}, user.id);
+    const minutesEarly = Math.max(0, Math.round((Date.parse(reservation.start_at) - clockNow()) / 60000));
+    auditChange('ParkingReservation', reservationId, 'PERSONAL_VEHICLE_ARRIVED', { early: minutesEarly > 0, minutesEarly }, user.id);
   });
   requireValue(!graceElapsed, 409,
     `The ${config.parking.arrivalGraceMinutes}-minute arrival grace period has elapsed. The reservation is now Expired, the spot is released (BR-12).`);
