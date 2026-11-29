@@ -663,13 +663,31 @@ test('Booking ahead: the pickup time and the 15-minute hold start at the chosen 
   const booking = createBooking({ user: student, vehicleId: ok.id, pickupInMinutes: 15 });
   const hold = Date.parse(booking.pickup_deadline) - Date.parse(row('SELECT pickup_from FROM bookings WHERE id=?', booking.id).pickup_from);
   assert.equal(hold, config.booking.pickupHoldMinutes * 60000);
-  fail(() => pickupBooking({ user: student, bookingId: booking.id }), 409);   // too early
-  jump(14);
-  fail(() => pickupBooking({ user: student, bookingId: booking.id }), 409);   // still 1 minute early
-  assert.equal(row('SELECT status FROM bookings WHERE id=?', booking.id).status, 'Confirmed');
-  assert.equal(row('SELECT status FROM vehicles WHERE id=?', ok.id).status, 'Reserved');   // a refused pickup changes nothing
-  jump(2);
+  // A student who arrives early may take the vehicle before the chosen time (UC-006).
   assert.equal(pickupBooking({ user: student, bookingId: booking.id }).status, 'In Progress');
+  assert.equal(row('SELECT status FROM vehicles WHERE id=?', ok.id).status, 'In Use');
+  const audit = JSON.parse(row(`SELECT details_json FROM audit_logs WHERE entity_id=? AND action='SHARED_VEHICLE_PICKED_UP'`, booking.id).details_json);
+  assert.equal(audit.early, true);
+  assert.equal(audit.minutesEarly, 15);
+});
+
+test('Booking ahead: the hold still ends 15 minutes after the chosen time, and a vehicle that is still charging cannot be taken early', () => {
+  const student = addUser('Student');
+  const late = addUser('Student');
+  const hub = makeHub();
+  const a = sharedAtHub(hub, 80);
+  const b = sharedAtHub(hub, 80);
+  createBooking({ user: late, vehicleId: b.id, pickupInMinutes: 5 });
+  const lateBooking = row(`SELECT id FROM bookings WHERE user_id=? ORDER BY created_at DESC LIMIT 1`, late.id);
+  jump(5 + config.booking.pickupHoldMinutes + 1);   // the student did not come: early pickup does not extend the hold
+  fail(() => pickupBooking({ user: late, bookingId: lateBooking.id }), 409);
+  assert.equal(row('SELECT status FROM bookings WHERE id=?', lateBooking.id).status, 'Expired');
+  const early = createBooking({ user: student, vehicleId: a.id, pickupInMinutes: 30 });
+  db.prepare(`INSERT INTO charging_requests (id,vehicle_id,hub_id,request_type,status,battery_level,registered_at,created_at)
+    VALUES (?,?,?, 'shared_automatic','Charging',80,?,?)`).run(`test-cr-${early.id}`, a.id, hub, nowIso(), nowIso());
+  fail(() => pickupBooking({ user: student, bookingId: early.id }), 409);   // on a charger: not ready yet
+  assert.equal(row('SELECT status FROM bookings WHERE id=?', early.id).status, 'Confirmed');
+  db.prepare('DELETE FROM charging_requests WHERE id=?').run(`test-cr-${early.id}`);   // the tests share one database: leave nothing behind
 });
 
 test('The Holding area keeps 40% free: a request that would use more is refused', () => {

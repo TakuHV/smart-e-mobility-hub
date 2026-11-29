@@ -2,13 +2,9 @@ import { useState } from 'react';
 import { api } from '../api';
 import { useLoad } from './ui';
 import DemoClockBar from '../components/DemoClockBar';
-import { useNow } from '../clock';
-
-const hhmm = value => new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 export default function Home({ user, open }) {
   const [state, setState] = useState({ booking: null, parking: null, charging: null });
-  const now = useNow();
   useLoad(async () => {
     try {
       const [b, r, q] = await Promise.all([api('/vehicles/bookings'), api('/parking/reservations'), api('/charging/queue')]);
@@ -20,16 +16,14 @@ export default function Home({ user, open }) {
     } catch { /* keep the last values */ }
   });
   const { booking, parking, charging } = state;
-  // A vehicle booked ahead is not ready before the chosen pickup time.
-  const tooEarly = Boolean(booking?.status === 'Confirmed' && booking.pickup_from && now < Date.parse(booking.pickup_from));
-  const bookNote = booking ? (booking.status === 'Confirmed' ? (tooEarly ? `Ready at ${hhmm(booking.pickup_from)}` : 'Pick up now') : 'On a trip') : null;
+  const bookNote = booking ? (booking.status === 'Confirmed' ? 'Pick up now' : 'On a trip') : null;
   const parkNote = parking ? (parking.status === 'Confirmed' ? 'Reserved' : 'Parked') : null;
   const chargeNote = charging ? { Queued: 'In queue', Assigned: 'Go to charger', Charging: 'Charging' }[charging.status] : null;
 
   return <>
     <div className="stu-top" style={{ justifyContent: 'flex-end' }}><DemoClockBar user={user}/></div>
     {booking && <button className="stu-card highlight" style={{ textAlign: 'left', font: 'inherit', cursor: 'pointer' }} onClick={() => open('book')}>
-      <b>{booking.status === 'Confirmed' ? (tooEarly ? `Your ${booking.plate} will be ready at ${hhmm(booking.pickup_from)}` : `Your ${booking.plate} is waiting for you`) : 'You are on a trip'}</b>
+      <b>{booking.status === 'Confirmed' ? `Your ${booking.plate} is waiting for you` : 'You are on a trip'}</b>
       <span>Tap to continue →</span>
     </button>}
     <h2>What do you need?</h2>

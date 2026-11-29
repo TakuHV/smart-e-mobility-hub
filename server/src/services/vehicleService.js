@@ -141,11 +141,15 @@ export function pickupBooking({ user, bookingId }) {
       return; // commit the expiry
     }
     requireValue(booking.vehicle_status === 'Reserved', 409, 'The reserved vehicle is not available.');
+    // A student who arrives before the chosen pickup time may take the vehicle early (UC-006): the pickup time only
+    // starts the 15-minute hold, it is not a lock. The hold deadline stays the one set at booking time (a late student still gets a point).
     const from = Date.parse(booking.pickup_from || booking.created_at);
-    requireValue(clockNow() >= from, 409, `Pickup starts at ${new Date(from).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}. Please wait.`);
-    requireValue(!db.prepare(`SELECT 1 FROM charging_requests WHERE vehicle_id=? AND status IN ('Assigned','Charging')`).get(booking.vehicle_id)
-      && !db.prepare(`SELECT 1 FROM move_vehicle_requests WHERE vehicle_id=? AND direction='FROM_CHARGER' AND status IN ('Requested','In Progress')`).get(booking.vehicle_id),
-      409, 'The vehicle is still being brought back from the charger. Please wait a moment.');
+    const onCharger = db.prepare(`SELECT 1 FROM charging_requests WHERE vehicle_id=? AND status IN ('Assigned','Charging')`).get(booking.vehicle_id);
+    const leavingCharger = db.prepare(`SELECT 1 FROM move_vehicle_requests WHERE vehicle_id=? AND direction='FROM_CHARGER' AND status IN ('Requested','In Progress')`).get(booking.vehicle_id);
+    requireValue(!onCharger && !leavingCharger, 409, onCharger && clockNow() < from
+      ? `The vehicle is still charging and will be ready at ${new Date(from).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}. Please wait.`
+      : 'The vehicle is still being brought back from the charger. Please wait a moment.');
+    const minutesEarly = Math.max(0, Math.round((from - clockNow()) / 60000));
     db.prepare(`UPDATE parking_slots SET status='Available', current_vehicle_id=NULL, updated_at=? WHERE current_vehicle_id=? AND slot_type='Shared'`).run(now, booking.vehicle_id);
     // start_battery is the starting point of the trip's battery consumption (NI-11); without it the timer would subtract from an already reduced level.
     const started = db.prepare(`UPDATE bookings SET status='In Progress', started_at=?,
@@ -153,7 +157,7 @@ export function pickupBooking({ user, bookingId }) {
     requireValue(started.changes === 1, 409, 'The booking changed. Please reload and try again.');
     const inUse = db.prepare(`UPDATE vehicles SET status='In Use', updated_at=? WHERE id=? AND status='Reserved'`).run(now, booking.vehicle_id);
     requireValue(inUse.changes === 1, 409, 'The reserved vehicle is not available.');
-    auditChange('Booking', bookingId, 'SHARED_VEHICLE_PICKED_UP', {}, user.id);
+    auditChange('Booking', bookingId, 'SHARED_VEHICLE_PICKED_UP', { early: minutesEarly > 0, minutesEarly }, user.id);
   });
   requireValue(!windowElapsed, 409,
     `The ${config.booking.pickupHoldMinutes}-minute pickup window has elapsed. The booking is now Expired (BR-11). You may create a new booking.`);

@@ -37,8 +37,8 @@ export default function BookFlow({ onClose }) {
   if (!data) return <><BackHeader title="Book a vehicle" onBack={onClose}/>{error ? <div className="stu-error">{error}</div> : <p>Loading…</p>}</>;
 
   const active = data.bookings.find(b => ['Confirmed', 'In Progress', 'Overdue'].includes(b.status));
-  // A vehicle booked ahead cannot be collected before the chosen pickup time (the server refuses it too).
-  const tooEarly = Boolean(active?.status === 'Confirmed' && active.pickup_from && now < Date.parse(active.pickup_from));
+  // A vehicle booked ahead may be collected earlier when the student is already at the Hub (the 15-minute hold still ends at pickup_deadline).
+  const beforePlannedTime = Boolean(active?.status === 'Confirmed' && active.pickup_from && now < Date.parse(active.pickup_from));
   const minBattery = limits?.minimumBatteryToBookPercent ?? 30;
   const hubName = id => data.hubs.find(h => h.id === id)?.name || '';
   const freeSlotsAt = id => data.slots.filter(s => s.hub_id === id && s.status === 'Available').length;
@@ -56,16 +56,16 @@ export default function BookFlow({ onClose }) {
     <BackHeader title="Pick up your vehicle" onBack={onClose}/>
     <div className="stu-card highlight">
       <div className="trip-big"><div className="emoji">🛵</div><h2>{active.plate}</h2><p>Waiting for you at <b>{active.hub_name}</b></p>
-        {active.pickup_slot_code && !tooEarly && <div className="slot-pick"><small>Parking slot</small><b>{active.pickup_slot_code}</b></div>}</div>
-      {tooEarly
-        ? <div style={{ textAlign: 'center' }}><Countdown until={active.pickup_from} label={`You can pick up from ${hhmm(active.pickup_from)} in`} warnSeconds={0}/></div>
+        {active.pickup_slot_code && <div className="slot-pick"><small>Parking slot</small><b>{active.pickup_slot_code}</b></div>}</div>
+      {beforePlannedTime
+        ? <div style={{ textAlign: 'center' }}><Countdown until={active.pickup_from} label={`Planned pickup at ${hhmm(active.pickup_from)}, in`} warnSeconds={0}/></div>
         : <div style={{ textAlign: 'center' }}><Countdown until={active.pickup_deadline} label="Pick up within" overLabel="expired" warnSeconds={180}/></div>}
-      {tooEarly && <div className="stu-note">Your vehicle will be ready at <b>{hhmm(active.pickup_from)}</b>. Please come to the Hub at that time: you cannot take it earlier.</div>}
+      {beforePlannedTime && <div className="stu-note">You booked this vehicle for <b>{hhmm(active.pickup_from)}</b>. If you are already at the Hub, you can take it now. It is held for you until <b>{hhmm(active.pickup_deadline)}</b>.</div>}
       <Battery level={active.battery_level}/>
       {active.destination_hub_name && <p>Going to: <b>{active.destination_hub_name}</b></p>}
     </div>
     {error && <div className="stu-error">{error}</div>}
-    <button className="stu-btn" disabled={busy || tooEarly} onClick={() => run(async () => { await api(`/vehicles/bookings/${active.id}/pickup`, { method: 'POST', body: {} }); await load(); })}>I have the vehicle — start trip</button>
+    <button className="stu-btn" disabled={busy} onClick={() => run(async () => { await api(`/vehicles/bookings/${active.id}/pickup`, { method: 'POST', body: {} }); await load(); })}>I have the vehicle — start trip</button>
     <button className="stu-btn danger" disabled={busy} onClick={() => run(async () => { await api(`/vehicles/bookings/${active.id}/cancel`, { method: 'POST', body: {} }); await load(); })}>Cancel booking</button>
   </>;
 
