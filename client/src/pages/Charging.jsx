@@ -11,9 +11,20 @@ import BatteryIcon from '../components/BatteryIcon.jsx';
 
 const fmtTime = value => (value ? new Date(value).toLocaleTimeString() : '—');
 const fmtDateTime = value => (value ? new Date(value).toLocaleString() : 'Not set');
+const ACTIVE_STATUSES = ['Queued', 'Assigned', 'Charging'];
+
+// Short explanation of how a finished request ended.
+function historyNote(r, charged) {
+  if (r.status === 'Completed') return charged && r.end_battery >= 100 ? 'Charged to full' : 'Stopped before full (charger needed, vehicle booked or ended by hand)';
+  if (r.status === 'Cancelled') return charged ? 'Charger failed during charging' : 'Cancelled before charging';
+  if (r.status === 'Expired') return 'Not connected in time';
+  return '';
+}
 
 export default function Charging({ user }) {
   const [hubs, setHubs] = useState([]);
+  const [showHistory, setShowHistory] = useState(false);   // finished requests are folded away under the live queue
+  const [historyAll, setHistoryAll] = useState(false);
   const [showCriteriaDetails, setShowCriteriaDetails] = useState(false);   // "Details" under Scheduler criteria
   const [vehicles, setVehicles] = useState([]);
   const [hubId, setHubId] = useState('');
@@ -37,6 +48,10 @@ export default function Charging({ user }) {
     holding: rawData.holding.filter(h => h.hubId === activeHub.id),
     holdingVehicles: rawData.holdingVehicles.filter(v => v.hub_id === activeHub.id)
   };
+  // The live queue holds only requests that still need something; finished ones go to History, newest first.
+  const activeRequests = data.requests.filter(r => ACTIVE_STATUSES.includes(r.status));
+  const historyRequests = data.requests.filter(r => !ACTIVE_STATUSES.includes(r.status))
+    .sort((a, b) => String(b.charging_completed_at || b.registered_at).localeCompare(String(a.charging_completed_at || a.registered_at)));
   // The owner of a personal vehicle moves it themselves, so they may start and confirm its Move Vehicle Requests.
   const myVehicleIds = new Set(isStudent ? vehicles.map(v => v.id) : []);
 
@@ -150,11 +165,11 @@ export default function Charging({ user }) {
       <section className="card-surface padded queue-panel">
         <div className="section-mini-head"><div><span className="eyebrow">UC-021 / UC-022</span><h3>Charging queue & assignments</h3></div>{isOperator && <button className="button small secondary" onClick={runScheduler}>▶ Run scheduler</button>}</div>
         <div className="queue-summary"><div><b>{data.requests.filter(r => r.status === 'Queued').length}</b><span>Queued</span></div><div><b>{data.requests.filter(r => r.status === 'Assigned').length}</b><span>Assigned</span></div><div><b>{data.requests.filter(r => r.status === 'Charging').length}</b><span>Charging</span></div><div><b>{data.chargers.filter(c => c.status === 'Available').length}</b><span>Free chargers</span></div></div>
-        {data.requests.length === 0 ? <EmptyState title="No charging requests" description="A personal request or a low-battery shared vehicle will appear here."/> : <div className="table-wrap"><table className="responsive-table">
-          <thead><tr><th>Vehicle</th><th>Battery</th><th>Next use</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody>{data.requests.map(r => <tr key={r.id}>
+        {activeRequests.length === 0 ? <EmptyState title="No active charging requests" description="A personal request or a low-battery shared vehicle will appear here. Finished requests are under History."/> : <div className="table-wrap"><table className="responsive-table">
+          <thead><tr><th>Vehicle</th><th>Battery now</th><th>Next use</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>{activeRequests.map(r => <tr key={r.id}>
             <td className="primary"><strong>{r.plate}</strong><small>{r.request_type === 'shared_automatic' ? 'Shared · automatic' : 'Personal'}{r.priority_class ? ` · class ${r.priority_class}` : ''} · score {Number(r.priority_score || 0).toFixed(1)}</small></td>
-            <td data-label="Battery"><BatteryIcon level={r.status === 'Charging' ? r.vehicle_battery : r.battery_level} charging={r.status === 'Charging'} size="sm"/></td><td data-label="Next use">{fmtDateTime(r.next_required_usage_at)}</td>
+            <td data-label="Battery"><BatteryIcon level={r.vehicle_battery ?? r.battery_level} charging={r.status === 'Charging'} size="sm"/></td><td data-label="Next use">{fmtDateTime(r.next_required_usage_at)}</td>
             <td data-label="Status"><StatusBadge value={r.status}/><small>{r.charger_code || (r.estimated_start_at ? `Est. start ${fmtTime(r.estimated_start_at)}` : 'Estimate pending')}</small>
               {r.status === 'Assigned' && r.connect_deadline && r.request_type === 'personal' && <small><Countdown until={r.connect_deadline} label="Connect within" overLabel="expired"/></small>}
               {r.status === 'Queued' && r.estimated_start_at && <small><Countdown until={r.estimated_start_at} label="Est. start in" overLabel="due" warnSeconds={0} showOverTime={false}/></small>}
@@ -165,6 +180,31 @@ export default function Charging({ user }) {
               {isOperator && r.kind === 'shared' && ['Queued', 'Assigned'].includes(r.status) && <button className="button small ghost" onClick={() => updateUsage(r)}>Next use</button>}
             </div></td></tr>)}</tbody>
         </table></div>}
+
+        {/* History: finished requests, newest first, with the battery at the start and at the end of the session. */}
+        <div className="charge-history">
+          <button type="button" className="charge-history-toggle" aria-expanded={showHistory} aria-controls="charge-history-list" onClick={() => setShowHistory(open => !open)}>
+            <span>History</span><b>{historyRequests.length}</b><small>Completed · Cancelled · Expired</small><i>{showHistory ? '▴' : '▾'}</i>
+          </button>
+          {showHistory && (historyRequests.length === 0 ? <p className="helper-text" id="charge-history-list">No finished charging request yet.</p> : <div id="charge-history-list">
+            <div className="table-wrap"><table className="responsive-table charge-history-table">
+              <thead><tr><th>Vehicle</th><th>Battery start → end</th><th>Ended</th><th>Result</th></tr></thead>
+              <tbody>{(historyAll ? historyRequests : historyRequests.slice(0, 10)).map(r => {
+                const start = r.start_battery ?? r.battery_level;
+                const charged = r.end_battery !== null && r.end_battery !== undefined;
+                return <tr key={r.id}>
+                  <td className="primary"><strong>{r.plate}</strong><small>{r.request_type === 'shared_automatic' ? 'Shared · automatic' : 'Personal'}{r.charger_code ? ` · ${r.charger_code}` : ''}{r.priority_score ? ` · score at assignment ${Number(r.priority_score).toFixed(1)}` : ''}</small></td>
+                  <td data-label="Battery start → end">{charged
+                    ? <span className="battery-change"><b>{start}%</b><em>→</em><b>{r.end_battery}%</b><small className={r.end_battery - start > 0 ? 'gain' : ''}>{r.end_battery - start > 0 ? `+${r.end_battery - start}%` : '±0%'}</small></span>
+                    : <span className="battery-change"><b>{r.battery_level}%</b><small>{r.status === 'Completed' ? 'end level not recorded' : 'at request · not charged'}</small></span>}</td>
+                  <td data-label="Ended">{r.charging_completed_at ? fmtDateTime(r.charging_completed_at) : '—'}</td>
+                  <td data-label="Result"><StatusBadge value={r.status}/><small>{historyNote(r, charged)}</small></td>
+                </tr>;
+              })}</tbody>
+            </table></div>
+            {historyRequests.length > 10 && <button type="button" className="button small ghost" onClick={() => setHistoryAll(all => !all)}>{historyAll ? 'Show the latest 10' : `Show all ${historyRequests.length}`}</button>}
+          </div>)}
+        </div>
       </section>
     </div>
     {isOperator && <section className="card-surface padded section-gap"><div className="subsection-title"><strong>Holding area</strong><span>At least {data.holding[0]?.freeReservePercent ?? 40}% of the slots stay free</span></div>

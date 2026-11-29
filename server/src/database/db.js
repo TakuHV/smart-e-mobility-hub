@@ -53,6 +53,7 @@ for (const [table, column, definition] of [
   ['bookings', 'destination_hub_id', 'TEXT REFERENCES hubs(id)'],
   ['parking_reservations', 'overstay_flagged_at', 'TEXT'],
   ['charging_requests', 'start_battery', 'INTEGER'],
+  ['charging_requests', 'end_battery', 'INTEGER'],
   ['charging_requests', 'overstay_flagged_at', 'TEXT'],
   ['charging_requests', 'available_from', 'TEXT'],
   ['bookings', 'pickup_from', 'TEXT'],
@@ -61,6 +62,13 @@ for (const [table, column, definition] of [
   ['move_vehicle_requests', 'sent_at', 'TEXT'],
   ['move_vehicle_requests', 'destination', "TEXT NOT NULL DEFAULT 'Slot'"]
 ]) addColumnIfMissing(table, column, definition);
+
+// end_battery was added later: completed sessions of an older demo database take it from their CHARGING_COMPLETED audit entry.
+db.exec(`UPDATE charging_requests SET end_battery = (
+    SELECT CAST(json_extract(a.details_json, '$.finalBatteryLevel') AS INTEGER) FROM audit_logs a
+    WHERE a.entity_type='ChargingRequest' AND a.entity_id=charging_requests.id AND a.action='CHARGING_COMPLETED'
+    ORDER BY a.created_at DESC LIMIT 1)
+  WHERE end_battery IS NULL AND status='Completed'`);
 
 /*
  * All-or-nothing unit of work (BR-36). The callback must be synchronous: a transaction cannot wait for a promise.

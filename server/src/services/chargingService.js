@@ -622,7 +622,9 @@ export function completeCharging({ user, requestId, finalBatteryLevel = null }) 
 function finishCharging({ request, battery, actorId, reason }) {
   const now = nowIso();
   transaction(() => {
-    const updated = db.prepare(`UPDATE charging_requests SET status='Completed', charging_completed_at=? WHERE id=? AND status='Charging'`).run(now, request.id);
+    // end_battery: the level at the end of the session, shown with start_battery in the charging history.
+    const updated = db.prepare(`UPDATE charging_requests SET status='Completed', charging_completed_at=?, end_battery=? WHERE id=? AND status='Charging'`)
+      .run(now, battery, request.id);
     if (updated.changes !== 1) return; // another cycle was faster
     db.prepare(`UPDATE chargers SET status='Awaiting Removal', updated_at=? WHERE id=?`).run(now, request.charger_id);
     const nextStatus = request.kind === 'shared' ? sharedStatus(request.vehicle_id, battery) : 'Charging';
@@ -995,7 +997,7 @@ export function handleChargerFailure({ chargerId, actorId }) {
     } else if (request?.status === 'Charging') {
       const elapsed = clockNow() - Date.parse(request.charging_started_at);
       const battery = Math.min(100, Math.round(chargedBattery(request.start_battery ?? request.battery_level, charger.power_kw, request.vehicle_type, elapsed)));
-      db.prepare(`UPDATE charging_requests SET status='Cancelled', charging_completed_at=? WHERE id=?`).run(now, request.id);
+      db.prepare(`UPDATE charging_requests SET status='Cancelled', charging_completed_at=?, end_battery=? WHERE id=?`).run(now, battery, request.id);
       db.prepare(`UPDATE vehicles SET battery_level=?, status='Needs Charging', updated_at=? WHERE id=?`).run(battery, now, request.vehicle_id);
       db.prepare(`UPDATE chargers SET status='Out of Service', updated_at=? WHERE id=?`).run(now, chargerId);
       db.prepare(`INSERT INTO move_vehicle_requests (id,charging_request_id,vehicle_id,charger_id,direction,status,requested_at,note)

@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS charging_requests (
   charger_id TEXT REFERENCES chargers(id),
   charging_started_at TEXT,
   start_battery INTEGER,                              -- battery percent when charging started
+  end_battery INTEGER,                                -- battery percent when the session ended (completed, stopped or charger failure)
   charging_completed_at TEXT,
   overstay_flagged_at TEXT,                           -- vehicle still at the charger after the grace period (NI-09)
   estimated_start_at TEXT,

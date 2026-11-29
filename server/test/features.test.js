@@ -798,6 +798,8 @@ test('Shared bands: a vehicle stops at 90% when another one needs the charger, a
   jump(12); runTimers();                                       // 7.2 kW: about 3.4% per minute, the first vehicle passes 90%
   assert.equal(row(`SELECT status FROM charging_requests WHERE vehicle_id=? ORDER BY created_at`, first.id).status, 'Completed');
   assert.equal(row('SELECT battery_level FROM vehicles WHERE id=?', first.id).battery_level, 90, 'stopped at 90% for the waiting vehicle');
+  const stopped = row(`SELECT start_battery, end_battery FROM charging_requests WHERE vehicle_id=? ORDER BY created_at`, first.id);
+  assert.deepEqual([stopped.start_battery, stopped.end_battery], [70, 90], 'history shows 70% -> 90%');
   finishMoves(); runScheduler(hub); finishMoves();
   assert.equal(row(`SELECT status FROM charging_requests WHERE vehicle_id=?`, second.id).status, 'Charging');
   jump(4); runTimers();                                        // about 94%: the first vehicle is at 90%, so nobody waits
@@ -806,6 +808,7 @@ test('Shared bands: a vehicle stops at 90% when another one needs the charger, a
   jump(3); runTimers();
   assert.equal(row(`SELECT status FROM charging_requests WHERE vehicle_id=?`, second.id).status, 'Completed');
   assert.equal(row('SELECT battery_level FROM vehicles WHERE id=?', second.id).battery_level, 100);
+  assert.equal(row(`SELECT end_battery FROM charging_requests WHERE vehicle_id=?`, second.id).end_battery, 100);
 });
 
 test('Shared bands: a vehicle below 60% takes the charger of a vehicle that only uses idle time', () => {

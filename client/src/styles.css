@@ -307,6 +307,18 @@ tr.same td:first-child { color: var(--muted); }
 .rule-callout strong { font-size: 12.5px; color: var(--primary-strong); }
 .rule-callout span { font-size: 13px; color: var(--text-2); margin-top: 6px; line-height: 1.5; }
 .rule-callout small { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.charge-history { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+.charge-history-toggle { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; font: inherit; color: var(--text); cursor: pointer; text-align: left; }
+.charge-history-toggle:hover { border-color: var(--primary); }
+.charge-history-toggle span { font-weight: 700; font-size: 13.5px; }
+.charge-history-toggle b { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: var(--surface-3); font-size: 12px; text-align: center; }
+.charge-history-toggle small { color: var(--muted); font-size: 12px; }
+.charge-history-toggle i { margin-left: auto; font-style: normal; color: var(--muted); }
+.charge-history-table { margin-top: 10px; }
+.battery-change { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.battery-change em { font-style: normal; color: var(--muted); }
+.battery-change small { font-size: 11.5px; color: var(--muted); }
+.battery-change small.gain { color: var(--green); font-weight: 600; }
 .rule-details-button { margin-top: 12px; }
 .rule-details { margin-top: 12px; padding: 16px 18px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; }
 .rule-details h4 { margin: 0; font-size: 14px; color: var(--text); }

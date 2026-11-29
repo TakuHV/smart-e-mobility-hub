@@ -83,6 +83,8 @@ test('UC-009/021 and BR-46: personal charging, removal request and charger relea
   assert.equal(assigned.status,'Assigned');
   connectPersonalVehicle({user:student,requestId:request.id});
   const done=completeCharging({user:student,requestId:request.id,finalBatteryLevel:90});
+  assert.equal(done.request.start_battery,32,'battery when charging started');
+  assert.equal(done.request.end_battery,90,'battery when the session ended (charging history: 32% -> 90%)');
   const chargerId=done.request.charger_id;
   assert.equal(db.prepare('SELECT status FROM chargers WHERE id=?').get(chargerId).status,'Awaiting Removal');
   startMoveRequest({user:operator,moveRequestId:done.moveRequest.id});
