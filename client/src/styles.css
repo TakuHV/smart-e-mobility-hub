@@ -307,6 +307,19 @@ tr.same td:first-child { color: var(--muted); }
 .rule-callout strong { font-size: 12.5px; color: var(--primary-strong); }
 .rule-callout span { font-size: 13px; color: var(--text-2); margin-top: 6px; line-height: 1.5; }
 .rule-callout small { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.rule-details-button { margin-top: 12px; }
+.rule-details { margin-top: 12px; padding: 16px 18px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; }
+.rule-details h4 { margin: 0; font-size: 14px; color: var(--text); }
+.rule-details-intro, .rule-details-note { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+.rule-step { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.rule-step > b { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--primary-strong); }
+.rule-step-no { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 12px; }
+.rule-step ul { margin: 8px 0 0; padding-left: 20px; font-size: 12.5px; color: var(--text-2); line-height: 1.6; }
+.rule-step li + li { margin-top: 4px; }
+.rule-example { background: var(--primary-soft); border: 1px solid #bfe6de; border-radius: 10px; padding: 12px 14px; }
+.rule-example b, .rule-example span { display: block; }
+.rule-example b { font-size: 12.5px; color: var(--primary-strong); }
+.rule-example span { margin-top: 6px; font-size: 12.5px; color: var(--text-2); line-height: 1.6; }
 .move-list, .recommendation-list, .handoff-list, .run-list { display: flex; flex-direction: column; gap: 10px; }
 .parking-card, .move-card, .recommendation-card, .handoff-card, .comparison-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
 .move-card-head, .move-card-foot, .recommendation-heading, .handoff-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

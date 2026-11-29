@@ -14,6 +14,7 @@ const fmtDateTime = value => (value ? new Date(value).toLocaleString() : 'Not se
 
 export default function Charging({ user }) {
   const [hubs, setHubs] = useState([]);
+  const [showCriteriaDetails, setShowCriteriaDetails] = useState(false);   // "Details" under Scheduler criteria
   const [vehicles, setVehicles] = useState([]);
   const [hubId, setHubId] = useState('');
   const [vehicleId, setVehicleId] = useState('');
@@ -102,7 +103,49 @@ export default function Charging({ user }) {
           <p className="muted-text">Run the Charging Scheduler on demand, move vehicles and adjust the Next Required Usage Time of shared vehicles. Personal charging requests are registered by students.</p>
           {isOperator && <button className="button primary full" onClick={runScheduler}>▶ Run scheduler now</button>}
         </div>}
-        <div className="rule-callout"><strong>Scheduler criteria</strong><span>Battery need · Slack before the Next Required Usage Time · Waiting time</span><small>Class H (battery below 10% or no slack left) is served first, then class L by score. Class X (cannot be ready in time any more) goes last. The weights are the values approved by the group. The Hub Power Limit is not a ranking criterion: it only caps how many chargers run at the same time.</small></div>
+        <div className="rule-callout"><strong>Scheduler criteria</strong><span>Battery need · Slack before the Next Required Usage Time · Waiting time</span><small>Class H (battery below 10% or no slack left) is served first, then class L by score. Class X (cannot be ready in time any more) goes last. The weights are the values approved by the group. The Hub Power Limit is not a ranking criterion: it only caps how many chargers run at the same time.</small>
+          <button type="button" className="button small secondary rule-details-button" aria-expanded={showCriteriaDetails} aria-controls="scheduler-details" onClick={() => setShowCriteriaDetails(open => !open)}>Details {showCriteriaDetails ? '▴' : '▾'}</button>
+        </div>
+        {showCriteriaDetails && <div className="rule-details" id="scheduler-details">
+          <h4>How the Scheduler ranks a charging request</h4>
+          <p className="rule-details-intro">Every request is processed in three steps: first the slack, then the class, then the priority score. Assumptions of the demo: battery capacity 3.5 kWh, charger power 1 kW, charging target 100%.</p>
+
+          <div className="rule-step">
+            <b><span className="rule-step-no">1</span> Calculate the slack (in minutes)</b>
+            <ul>
+              <li><em>Time until use</em> (min) = Next Required Usage Time − current time.</li>
+              <li><em>Charging time needed</em> (min) = (100% − battery level in %) ÷ 100 × 3.5 kWh ÷ 1 kW × 60 min/h = (100 − battery %) × 2.1 min.</li>
+              <li><em>Slack</em> (min) = time until use (min) − charging time needed (min). It is the spare time left before the owner needs the vehicle; a negative value means the vehicle cannot be fully charged in time.</li>
+              <li>No Next Required Usage Time: the slack is unknown and the urgency is 0 points.</li>
+            </ul>
+          </div>
+
+          <div className="rule-step">
+            <b><span className="rule-step-no">2</span> Assign the class</b>
+            <ul>
+              <li><strong>Class X</strong> (cannot be ready any more): usage time known, battery below 100% and battery at or above 10%, and slack below −30 min.</li>
+              <li><strong>Class H</strong> (high priority, can still be saved): battery below 10%, or usage time known with battery below 100% and slack of 0 min or less (and not class X).</li>
+              <li><strong>Class L</strong> (low priority): every other request.</li>
+              <li>Queue order: all class H first, then class L, then class X last. Inside one class the higher score goes first.</li>
+            </ul>
+          </div>
+
+          <div className="rule-step">
+            <b><span className="rule-step-no">3</span> Calculate the priority score (0 to 100 points)</b>
+            <ul>
+              <li><em>Need</em> (points) = 100 − battery level (%). The lower the battery, the more points.</li>
+              <li><em>Urgency</em> (points) = 100 × (1 − max(0, slack in min) ÷ 240 min), limited to 0–100. Slack of 0 min or less gives 100 points; slack of 240 min or more gives 0 points.</li>
+              <li><em>Waiting</em> (points) = minutes waited in the queue ÷ 3 min per point, limited to 100 points (reached after 300 min).</li>
+              <li><em>Score</em> (points) = 0.5 × need + 0.3 × urgency + 0.2 × waiting. The weights 0.5 / 0.3 / 0.2 add up to 1.</li>
+            </ul>
+          </div>
+
+          <div className="rule-example">
+            <b>Example</b>
+            <span>Battery 40%, needed in 180 min, waiting for 30 min. Charging time needed = (100 − 40) × 2.1 = 126 min, so slack = 180 − 126 = 54 min (above 0, so class L). Need = 60 points; urgency = 100 × (1 − 54 ÷ 240) = 77.5 points; waiting = 30 ÷ 3 = 10 points. Score = 0.5 × 60 + 0.3 × 77.5 + 0.2 × 10 = 30 + 23.25 + 2 = <strong>55.25 points</strong>.</span>
+          </div>
+          <small className="rule-details-note">When no charger is free, a waiting personal request takes the charger of a charging shared vehicle only if it is class H against class L, or its score is at least 10 points higher. A booked shared vehicle, or one at 90% battery or more, is never displaced. Values come from data/configuration.json.</small>
+        </div>}
       </section>
       <section className="card-surface padded queue-panel">
         <div className="section-mini-head"><div><span className="eyebrow">UC-021 / UC-022</span><h3>Charging queue & assignments</h3></div>{isOperator && <button className="button small secondary" onClick={runScheduler}>▶ Run scheduler</button>}</div>

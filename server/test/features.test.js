@@ -664,7 +664,11 @@ test('Booking ahead: the pickup time and the 15-minute hold start at the chosen 
   const hold = Date.parse(booking.pickup_deadline) - Date.parse(row('SELECT pickup_from FROM bookings WHERE id=?', booking.id).pickup_from);
   assert.equal(hold, config.booking.pickupHoldMinutes * 60000);
   fail(() => pickupBooking({ user: student, bookingId: booking.id }), 409);   // too early
-  jump(16);
+  jump(14);
+  fail(() => pickupBooking({ user: student, bookingId: booking.id }), 409);   // still 1 minute early
+  assert.equal(row('SELECT status FROM bookings WHERE id=?', booking.id).status, 'Confirmed');
+  assert.equal(row('SELECT status FROM vehicles WHERE id=?', ok.id).status, 'Reserved');   // a refused pickup changes nothing
+  jump(2);
   assert.equal(pickupBooking({ user: student, bookingId: booking.id }).status, 'In Progress');
 });
 
