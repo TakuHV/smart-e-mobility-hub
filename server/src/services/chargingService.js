@@ -279,7 +279,7 @@ function sessionPriority(session, nowMs) {
  */
 // A waiting request takes a charger from a running one only when it is clearly more important:
 // class H against class L, or the same class with a score higher by at least preemptMarginPoints (no ping-pong between near-equal vehicles).
-function outranksEnough(request, victim) {
+export function outranksEnough(request, victim) {
   // A class X request (cannot be ready in time any more) may still take the charger of a shared vehicle that nobody has
   // scheduled (no Next Required Usage Time), because that does not make anyone late. It never displaces anything else.
   if (request.tier === 2) {

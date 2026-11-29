@@ -2,7 +2,7 @@ import { db, transaction, makeId, nowIso } from '../database/db.js';
 import { HttpError, requireValue, auditChange, parseJson } from './commonService.js';
 
 import { config } from '../config.js';
-import { calculatePriority, compareRanked, chargeMinutesNeeded } from './chargingService.js';
+import { calculatePriority, compareRanked, chargeMinutesNeeded, outranksEnough } from './chargingService.js';
 /*
  * What-if simulation (UC-023, UC-024, UC-025; BR-32, BR-33, BR-34).
  * A run reads a baseline snapshot and writes ONLY simulation_runs, recommendations, recommendation_handoffs
@@ -89,8 +89,8 @@ function captureBaseline(hubId) {
   const slots = db.prepare(`SELECT id,code,slot_type,status FROM parking_slots WHERE hub_id=?`).all(hubId);
   const chargers = db.prepare(`SELECT id,code,power_kw,status FROM chargers WHERE hub_id=?`).all(hubId);
   // The live charging requests: registration time, battery and vehicle type let the simulation rank them like the Scheduler.
-  const chargingQueue = db.prepare(`SELECT r.id,r.vehicle_id,r.status,r.battery_level,r.next_required_usage_at,r.registered_at,r.charger_id,
-      v.vehicle_type,v.battery_level AS vehicle_battery_level
+  const chargingQueue = db.prepare(`SELECT r.id,r.vehicle_id,r.request_type,r.status,r.battery_level,r.next_required_usage_at,r.registered_at,r.charger_id,
+      v.vehicle_type,v.kind,v.status AS vehicle_status,v.battery_level AS vehicle_battery_level,v.next_required_usage_at AS vehicle_next_use_at
     FROM charging_requests r JOIN vehicles v ON v.id=r.vehicle_id
     WHERE r.hub_id=? AND r.status IN ('Queued','Assigned','Charging')`).all(hubId);
   const network = db.prepare('SELECT id,name,status FROM hubs ORDER BY id').all().map(h => {
@@ -151,7 +151,7 @@ function readParameters(scenarioType, input, baseline) {
   } else {
     if (scenarioType === 'charging_demand') {
       parameters.demandDelta = readInteger(input.demandDelta, 'demandDelta (extra charging requests)', 1, 200, 2);
-      parameters.urgentSharePercent = readInteger(input.urgentSharePercent, 'urgentSharePercent (share of urgent requests)', 0, 100, 30);
+      parameters.urgentSharePercent = readInteger(input.urgentSharePercent, 'urgentSharePercent (share of requests with a tight deadline)', 0, 100, 30);
       parameters.demandSeed = readInteger(input.demandSeed, 'demandSeed (demand sample number)', 1, 9999, 1);
       // MVP rule: the Hub Power Limit is a what-if input of the outage scenario only; a normal Hub runs all its chargers.
       requireValue(!hasValue(input.powerLimitKw), 400, 'A different Hub Power Limit can only be tested in the Charger outage scenario.');
@@ -170,7 +170,7 @@ function readParameters(scenarioType, input, baseline) {
       // Optional busy-hour demand during the outage; 0 = only the live requests.
       parameters.demandDelta = readInteger(input.demandDelta, 'demandDelta (extra charging requests)', 0, 200, 0);
       if (parameters.demandDelta > 0) {
-        parameters.urgentSharePercent = readInteger(input.urgentSharePercent, 'urgentSharePercent (share of urgent requests)', 0, 100, 30);
+        parameters.urgentSharePercent = readInteger(input.urgentSharePercent, 'urgentSharePercent (share of requests with a tight deadline)', 0, 100, 30);
         parameters.demandSeed = readInteger(input.demandSeed, 'demandSeed (demand sample number)', 1, 9999, 1);
       }
       parameters.chargerOutageCount = out.length;
@@ -193,14 +193,26 @@ function readParameters(scenarioType, input, baseline) {
  * -------------------------------------------------------------------------------------------- */
 /* ----------------------------------------------------------------------------------------------
  * Charging queue simulation (charger_outage, charging_demand).
- * Each time a charger becomes free, the waiting requests are ranked with the Scheduler's own calculatePriority()
- * and compareRanked(), using the weights of the scenario; the first one starts. A session lasts as long as the
- * vehicle needs to reach the target battery (chargeMinutesNeeded). The weights only change the ORDER, so the
- * results that matter are per vehicle: who is ready before its next required usage time and who is late.
- * Simplifications: no new requests arrive during the run, no shared vehicle is displaced (preemption),
- * and a request that has to wait keeps its registration battery level.
+ * It replays the Smart Charging rules of chargingService.js (docs/Smart_Charging_Explain.docx) on a copy of the Hub:
+ *  - ranking: calculatePriority() and compareRanked() with the weights of the run (class H, then L, then X; score);
+ *  - Hub Power Limit: only as many chargers run at the same time as the limit allows (BR-47);
+ *  - shared vehicles: a shared vehicle at 90% (sharedStopPercent) or more always gives way to a personal request; one
+ *    that reaches 90% while someone waits stops there; a personal request displaces a shared vehicle below 90% only if
+ *    outranksEnough() (better class, or a score higher by preemptMarginPoints); a booked shared vehicle is never displaced;
+ *    a shared vehicle below 60% (sharedMandatoryBelowPercent) that waits takes the charger of a shared vehicle that only
+ *    uses idle time. A stopped or displaced shared vehicle is planned again only when a charger is free and nobody
+ *    waits (enqueueIdleShared), so it does not come back while someone waits;
+ *  - Holding: a new personal request that would have to wait is refused when the waiting personal requests and the
+ *    vehicles in Holding exceed the usable part of the Holding area (holdingFreeReservePercent stays free);
+ *  - moves: a Move Vehicle Request takes moveAutoSendSeconds + fieldMoveSeconds before charging starts and after it ends;
+ *    a personal vehicle keeps its charger pickupGraceMinutes after it is full (then it goes to Holding).
+ * All simulated requests arrive at the baseline moment (registered up to 30 minutes earlier), in registration order.
+ * Simplifications: no request arrives later; the Scheduler is re-run every 5 simulated minutes and at every change.
  * -------------------------------------------------------------------------------------------- */
 const MINUTE = 60000;
+const TICK_MS = 5 * MINUTE;
+const HORIZON_MS = 72 * 60 * MINUTE;
+const TIGHT_SLACK_MINUTES = 120; // "tight deadline": at most 2 hours to spare before the usage time (not the Scheduler's class H)
 
 // Small seeded random generator (mulberry32): the same seed always gives the same simulated demand.
 function seededRandom(seed) {
@@ -214,100 +226,230 @@ function seededRandom(seed) {
   };
 }
 
-// Extra requests of charging_demand. Urgent ones are needed soon after they could be fully charged (15-120 minutes of
-// slack); the others have 3-10 hours of slack. Battery 10-70%. They registered up to 30 minutes before the baseline.
-function simulatedRequests(count, urgentSharePercent, seed, startMs) {
+// Extra personal requests. Tight-deadline ones are needed 15-120 minutes after they could be fully charged; the others
+// have 3-10 hours to spare. Battery 10-70%. They registered up to 30 minutes before the baseline.
+function simulatedRequests(count, tightSharePercent, seed, startMs) {
   const random = seededRandom(seed);
   const between = (min, max) => min + Math.floor(random() * (max - min + 1));
-  const urgentCount = Math.round(count * urgentSharePercent / 100);
+  const tightCount = Math.round(count * tightSharePercent / 100);
   const order = Array.from({ length: count }, (_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  const urgent = new Set(order.slice(0, urgentCount));
+  const tight = new Set(order.slice(0, tightCount));
   return Array.from({ length: count }, (_, i) => {
     const battery = between(10, 70);
     const needed = chargeMinutesNeeded(battery, 'Motorcycle');
-    const slack = urgent.has(i) ? between(15, 120) : between(180, 600);
+    const slack = tight.has(i) ? between(15, 120) : between(180, 600);
     return {
-      id: `sim-${String(i + 1).padStart(3, '0')}`, label: `Simulated #${i + 1}`, source: 'simulated', urgentProfile: urgent.has(i),
-      battery, vehicleType: 'Motorcycle', running: false,
+      id: `sim-${String(i + 1).padStart(3, '0')}`, label: `Simulated #${i + 1}`, source: 'simulated', kind: 'personal',
+      battery, registrationBattery: battery, vehicleType: 'Motorcycle', running: false, reserved: false,
       nextUseMs: startMs + Math.round((needed + slack) * MINUTE),
       registeredMs: startMs - between(0, 30) * MINUTE
     };
   });
 }
 
-// The live requests of the baseline. A request on a charger that stays usable keeps charging; one on a charger that
-// is out of service in the scenario goes back to the queue.
+// The live requests of the baseline. A request on a charger that stays usable keeps it; one on a charger that is out of
+// service in the scenario goes back to the queue.
 function existingRequests(baseline, outIds) {
   return baseline.chargingQueue.map((r, i) => {
+    const kind = r.kind === 'shared' || r.request_type === 'shared_automatic' ? 'shared' : 'personal';
     const onCharger = (r.status === 'Charging' || r.status === 'Assigned') && r.charger_id && !outIds.has(r.charger_id);
     const battery = Number(r.status === 'Charging' ? (r.vehicle_battery_level ?? r.battery_level) : r.battery_level);
+    const nextUse = kind === 'shared' ? (r.vehicle_next_use_at || r.next_required_usage_at) : r.next_required_usage_at;
     return {
-      id: r.id, label: `Live request ${i + 1}`, source: 'existing', battery, vehicleType: r.vehicle_type || 'Motorcycle',
-      running: Boolean(onCharger),
-      nextUseMs: r.next_required_usage_at ? Date.parse(r.next_required_usage_at) : null,
+      id: r.id, label: `${kind === 'shared' ? 'Live shared' : 'Live personal'} ${i + 1}`, source: 'existing', kind,
+      battery, registrationBattery: Number(r.battery_level), vehicleType: r.vehicle_type || 'Motorcycle',
+      running: Boolean(onCharger), reserved: r.vehicle_status === 'Reserved',
+      nextUseMs: nextUse ? Date.parse(nextUse) : null,
       registeredMs: r.registered_at ? Date.parse(r.registered_at) : Date.parse(baseline.capturedAt)
     };
   });
 }
 
-function simulateChargingQueue({ requests, chargers, powerLimitKw, weights, startMs }) {
+// Usable part of the Holding area and how much of it is taken at the baseline (same rule as holdingArea()).
+function holdingAtBaseline(baseline) {
+  const holding = baseline.slots.filter(s => s.slot_type === 'Holding' && s.status !== 'Out of Service');
+  const occupied = holding.filter(s => s.status === 'Occupied' || s.status === 'Reserved').length;
+  const usable = holding.length - Math.ceil(holding.length * config.parking.holdingFreeReservePercent / 100);
+  return { total: holding.length, occupied, usable };
+}
+
+function simulateChargingQueue({ requests, arrivals = [], chargers, powerLimitKw, weights, startMs, holding }) {
+  const C = config.charging;
+  const target = C.targetBatteryPercent;
+  const moveMs = (C.moveAutoSendSeconds + C.fieldMoveSeconds) * 1000;
+  const minutesPerPercent = type => chargeMinutesNeeded(0, type) / target;
   const capacity = chargingCapacity(chargers, powerLimitKw).concurrent;
-  const freeAt = Array.from({ length: capacity }, () => startMs);
-  const timeline = [];
-  const toPriorityInput = r => ({ battery_level: r.battery, vehicle_type: r.vehicleType, vehicle_id: r.id,
-    next_required_usage_at: r.nextUseMs ? new Date(r.nextUseMs).toISOString() : null,
-    registered_at: new Date(Math.min(r.registeredMs, startMs)).toISOString() });
-  const URGENT_SLACK_MINUTES = 120; // "urgent": at the start it has at most 2 hours to spare before its usage time
-  const atStart = r => calculatePriority(toPriorityInput(r), startMs, weights);
-  const record = (r, start) => {
-    const end = start === null ? null : start + chargeMinutesNeeded(r.battery, r.vehicleType) * MINUTE;
-    const p = atStart(r);
-    const slack = p.components.slack === null ? null : Math.round(p.components.slack);
-    timeline.push({ id: r.id, label: r.label, source: r.source, battery: r.battery, priorityClass: p.cls,
-      slackMinutes: slack, urgent: slack !== null && slack <= URGENT_SLACK_MINUTES,
-      dueInMinutes: r.nextUseMs ? Math.round((r.nextUseMs - startMs) / MINUTE) : null,
-      waitMinutes: start === null ? null : Math.round((start - startMs) / MINUTE),
-      readyInMinutes: end === null ? null : Math.round((end - startMs) / MINUTE),
-      onTime: r.nextUseMs ? (end !== null && end <= r.nextUseMs) : null,
-      alreadyCharging: r.running });
-    return end;
-  };
-
+  const slots = Array.from({ length: capacity }, () => null);
   const queue = [];
-  for (const r of requests.filter(x => x.running)) {
-    // Keeps its charger if the Power Limit still lets that many chargers run; otherwise it waits like the others.
-    const slot = freeAt.findIndex(t => t === startMs);
-    if (slot === -1) { queue.push({ ...r, running: false }); continue; }
-    freeAt[slot] = record(r, startMs);
-  }
-  queue.push(...requests.filter(x => !x.running));
+  const records = new Map();
+  let displacedShared = 0;
+  let sharedStoppedAtStopLevel = 0;
 
-  while (queue.length) {
-    if (!capacity) { queue.splice(0).forEach(r => record(r, null)); break; }
-    const slot = freeAt.indexOf(Math.min(...freeAt));
-    const now = freeAt[slot];
-    const ranked = queue.map(r => ({ r, ...calculatePriority(toPriorityInput(r), now, weights) })).sort(compareRanked);
-    const next = ranked[0].r;
-    queue.splice(queue.indexOf(next), 1);
-    freeAt[slot] = record(next, now);
+  const priorityInput = (r, t) => ({ battery_level: r.battery, vehicle_type: r.vehicleType, vehicle_id: r.id,
+    next_required_usage_at: r.nextUseMs ? new Date(r.nextUseMs).toISOString() : null,
+    registered_at: new Date(Math.min(r.registeredMs, t)).toISOString() });
+  const rank = (list, t) => list.map(r => ({ r, ...calculatePriority(priorityInput(r, t), t, weights) })).sort(compareRanked);
+  const recordFor = r => {
+    if (!records.has(r.id)) {
+      const p = calculatePriority(priorityInput(r, startMs), startMs, weights);
+      const slack = p.components.slack === null ? null : Math.round(p.components.slack);
+      records.set(r.id, { id: r.id, label: r.label, source: r.source, kind: r.kind, battery: r.battery, priorityClass: p.cls,
+        slackMinutes: slack, tightDeadline: r.kind === 'personal' && slack !== null && slack <= TIGHT_SLACK_MINUTES,
+        dueInMinutes: r.nextUseMs ? Math.round((r.nextUseMs - startMs) / MINUTE) : null,
+        waitMinutes: null, readyInMinutes: null, onTime: r.nextUseMs ? false : null, alreadyCharging: r.running,
+        outcome: 'waiting', startOrder: null });
+    }
+    return records.get(r.id);
+  };
+  let started = 0;
+  const liveBattery = (s, t) => (t <= s.chargeFrom ? s.startBattery
+    : Math.min(target, s.startBattery + (t - s.chargeFrom) / MINUTE / minutesPerPercent(s.r.vehicleType)));
+  const timeTo = (s, percent) => s.chargeFrom + Math.max(0, percent - s.startBattery) * minutesPerPercent(s.r.vehicleType) * MINUTE;
+
+  function start(r, slot, t, alreadyOn = false) {
+    const s = { r, slot, startBattery: r.battery, chargeFrom: alreadyOn ? t : t + moveMs };
+    s.fullAt = timeTo(s, target);
+    s.releaseAt = s.fullAt + (r.kind === 'personal' ? C.pickupGraceMinutes * MINUTE : 0) + moveMs;
+    slots[slot] = s;
+    const rec = recordFor(r);
+    if (rec.waitMinutes === null) { rec.waitMinutes = Math.round((t - startMs) / MINUTE); rec.startOrder = ++started; }
+    rec.readyInMinutes = Math.round((s.fullAt - startMs) / MINUTE);
+    rec.onTime = r.nextUseMs ? s.fullAt <= r.nextUseMs : null;
+    rec.outcome = 'charging';
   }
 
-  const waiting = timeline.filter(t => !t.alreadyCharging);
-  const waits = waiting.map(t => t.waitMinutes);
-  const withUse = timeline.filter(t => t.onTime !== null);
-  const urgent = waiting.filter(t => t.urgent);
-  const average = list => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0);
+  // A shared session stops at its live battery. Like enqueueIdleShared(), it is planned again only when a charger is free
+  // and nobody waits, which ends the simulation, so it does not come back here.
+  function stopShared(s, t, outcome) {
+    const battery = Math.round(liveBattery(s, t));
+    slots[s.slot] = null;
+    const rec = recordFor(s.r);
+    rec.outcome = `${outcome} at ${battery}%`;
+    rec.readyInMinutes = null;
+  }
+  const sessions = () => slots.filter(Boolean);
+  const freeSlot = () => slots.indexOf(null);
+  // Only uses idle charger time: started at 60% or more, or already at the stop level (opportunisticSessions()).
+  const opportunistic = t => sessions().filter(s => s.r.kind === 'shared' && !s.r.reserved
+    && (s.r.registrationBattery >= C.sharedMandatoryBelowPercent || liveBattery(s, t) >= C.sharedStopPercent))
+    .sort((a, b) => liveBattery(b, t) - liveBattery(a, t));
+
+  // One pass of the Scheduler at time t: fill free chargers in rank order, then the displacement rules.
+  function schedule(t) {
+    for (let guard = 0; guard < 500; guard++) {
+      const slot = freeSlot();
+      if (slot !== -1 && queue.length) {
+        const next = rank(queue, t)[0].r;
+        queue.splice(queue.indexOf(next), 1);
+        start(next, slot, t);
+        continue;
+      }
+      if (slot !== -1) return;
+      const personal = rank(queue.filter(r => r.kind === 'personal'), t);
+      let changed = false;
+      for (const request of personal) {
+        const topUp = opportunistic(t).find(s => liveBattery(s, t) >= C.sharedStopPercent);
+        if (topUp) { stopShared(topUp, t, 'gave way'); sharedStoppedAtStopLevel++; changed = true; break; }
+        const victims = sessions().filter(s => s.r.kind === 'shared' && !s.r.reserved && liveBattery(s, t) < C.scheduler.preemptMaxBatteryPercent)
+          .map(s => ({ s, vehicle_id: s.r.id, next_required_usage_at: s.r.nextUseMs ? new Date(s.r.nextUseMs).toISOString() : null,
+            ...calculatePriority({ battery_level: liveBattery(s, t), vehicle_type: s.r.vehicleType, vehicle_id: s.r.id,
+              next_required_usage_at: s.r.nextUseMs ? new Date(s.r.nextUseMs).toISOString() : null,
+              registered_at: new Date(t).toISOString() }, t, weights) }))
+          .sort(compareRanked);
+        const victim = victims[victims.length - 1];
+        if (victim && outranksEnough(request, victim)) { stopShared(victim.s, t, 'displaced'); displacedShared++; changed = true; break; }
+      }
+      if (!changed && queue.some(r => r.kind === 'shared' && r.battery < C.sharedMandatoryBelowPercent)) {
+        const victim = opportunistic(t)[0];
+        if (victim) { stopShared(victim, t, 'gave way'); displacedShared++; changed = true; }
+      }
+      if (!changed) return;
+    }
+  }
+
+  // Release finished sessions and stop shared vehicles at the stop level while someone waits.
+  function settle(t) {
+    for (const s of sessions()) {
+      // Same as the live tick: a shared vehicle at the stop level or above stops when someone waits.
+      if (s.r.kind === 'shared' && queue.length && liveBattery(s, t) >= C.sharedStopPercent - 1e-9 && t < s.fullAt) {
+        slots[s.slot] = null;
+        // finishCharging(): a vehicle that started below the stop level stops at it; one that started above keeps its level.
+        recordFor(s.r).outcome = `stopped at ${s.startBattery >= C.sharedStopPercent ? Math.round(liveBattery(s, t)) : C.sharedStopPercent}%`;
+        recordFor(s.r).readyInMinutes = null;
+        sharedStoppedAtStopLevel++;
+        continue;
+      }
+      if (s.releaseAt <= t) {
+        slots[s.slot] = null;
+        recordFor(s.r).outcome = s.r.kind === 'personal' ? 'charged' : 'full';
+      }
+    }
+  }
+
+  // Baseline: vehicles already on a usable charger keep it while the Power Limit allows; the others queue.
+  for (const r of requests) {
+    recordFor(r);
+    const slot = freeSlot();
+    if (r.running && slot !== -1) start(r, slot, startMs, true); else queue.push({ ...r, running: false });
+  }
+  settle(startMs);
+  schedule(startMs);
+
+  // Arrivals in registration order; a personal request that must wait is refused when Holding has no usable place left.
+  let refused = 0;
+  for (const r of [...arrivals].sort((a, b) => a.registeredMs - b.registeredMs)) {
+    const rec = recordFor(r);
+    queue.push(r);
+    settle(startMs);
+    schedule(startMs);
+    if (queue.includes(r)) {
+      const waitingPersonal = queue.filter(x => x.kind === 'personal').length;
+      if (waitingPersonal + holding.occupied > holding.usable) {
+        queue.splice(queue.indexOf(r), 1);
+        rec.outcome = 'refused (Holding full)'; rec.onTime = null; refused++;
+      }
+    }
+  }
+
+  let t = startMs;
+  while (queue.length && t < startMs + HORIZON_MS) {
+    const candidates = [];
+    for (const s of sessions()) {
+      candidates.push(s.releaseAt);
+      if (s.r.kind === 'shared' && s.startBattery < C.sharedStopPercent) candidates.push(timeTo(s, C.sharedStopPercent));
+    }
+    if (freeSlot() === -1 && capacity) candidates.push(t + TICK_MS);
+    const next = Math.min(...candidates.filter(c => c > t));
+    if (!Number.isFinite(next)) break;
+    t = next;
+    settle(t);
+    schedule(t);
+  }
+
+  const list = [...records.values()];
+  const personalWaiting = list.filter(x => x.kind === 'personal' && !x.alreadyCharging && !x.outcome.startsWith('refused'));
+  const waits = personalWaiting.map(x => x.waitMinutes);
+  const withUse = list.filter(x => x.onTime !== null);
+  const tight = personalWaiting.filter(x => x.tightDeadline);
+  const average = items => (items.length ? Math.round(items.reduce((a, b) => a + b, 0) / items.length) : 0);
+  const never = items => items.some(w => w === null);
   return {
     capacity,
-    requests: timeline.length,
-    longestWait: waits.some(w => w === null) ? null : Math.max(0, ...waits),
-    averageWait: waits.some(w => w === null) ? null : average(waits),
-    urgentAverageWait: urgent.some(t => t.waitMinutes === null) ? null : (urgent.length ? average(urgent.map(t => t.waitMinutes)) : null),
+    requests: list.length,
+    personalRequests: list.filter(x => x.kind === 'personal').length,
+    refused,
+    displacedShared,
+    sharedStoppedAtStopLevel,
+    holdingUsable: holding.usable,
+    holdingOccupied: holding.occupied,
+    longestWait: never(waits) ? null : Math.max(0, ...waits),
+    averageWait: never(waits) ? null : average(waits),
+    tightAverageWait: never(tight.map(x => x.waitMinutes)) ? null : (tight.length ? average(tight.map(x => x.waitMinutes)) : null),
     withUsageTime: withUse.length,
-    late: withUse.filter(t => !t.onTime).length,
-    onTimePercent: withUse.length ? Math.round(withUse.filter(t => t.onTime).length / withUse.length * 100) : null,
-    timeline: timeline.sort((a, b) => (a.waitMinutes ?? Infinity) - (b.waitMinutes ?? Infinity))
+    late: withUse.filter(x => !x.onTime).length,
+    onTimePercent: withUse.length ? Math.round(withUse.filter(x => x.onTime).length / withUse.length * 100) : null,
+    timeline: list.sort((a, b) => (a.startOrder ?? Infinity) - (b.startOrder ?? Infinity))
   };
 }
 
@@ -337,18 +479,18 @@ function simulate(scenarioType, baseline, parameters) {
 
   // "Now": the live requests on all usable chargers with the configured weights. "Scenario": the scenario's assumptions.
   const outIds = new Set(scenarioType === 'charger_outage' ? parameters.outageChargerIds ?? [] : []);
-  const live = existingRequests(baseline, new Set());
-  const now = simulateChargingQueue({ requests: live, chargers: usableChargers(baseline.chargers), powerLimitKw: hubLimitKw,
-    weights: configuredWeights(), startMs });
-  const scenarioRequests = [...existingRequests(baseline, outIds),
-    ...(charging && demand > 0 ? simulatedRequests(demand, parameters.urgentSharePercent, parameters.demandSeed, startMs) : [])];
+  const holding = holdingAtBaseline(baseline);
+  const now = simulateChargingQueue({ requests: existingRequests(baseline, new Set()), chargers: usableChargers(baseline.chargers),
+    powerLimitKw: hubLimitKw, weights: configuredWeights(), startMs, holding });
+  const live = existingRequests(baseline, outIds);
+  const arrivals = charging && demand > 0 ? simulatedRequests(demand, parameters.urgentSharePercent, parameters.demandSeed, startMs) : [];
   const remaining = usableChargers(baseline.chargers).filter(c => !outIds.has(c.id));
   const projected = charging
-    ? simulateChargingQueue({ requests: scenarioRequests, chargers: remaining, powerLimitKw, weights, startMs })
+    ? simulateChargingQueue({ requests: live, arrivals, chargers: remaining, powerLimitKw, weights, startMs, holding })
     : now;
   // Same demand with the configured weights, so a run with other weights shows what the change gains or loses.
   const withConfigured = charging && !sameWeights(weights, configuredWeights())
-    ? simulateChargingQueue({ requests: scenarioRequests, chargers: remaining, powerLimitKw, weights: configuredWeights(), startMs })
+    ? simulateChargingQueue({ requests: live, arrivals, chargers: remaining, powerLimitKw, weights: configuredWeights(), startMs, holding })
     : projected;
   const outAvailable = baseline.chargers.filter(c => outIds.has(c.id) && c.status === 'Available').length;
 
@@ -385,7 +527,13 @@ function simulate(scenarioType, baseline, parameters) {
     projectedLongestWaitMinutes: projected.longestWait,
     currentAverageWaitMinutes: now.averageWait,
     projectedAverageWaitMinutes: projected.averageWait,
-    projectedUrgentAverageWaitMinutes: projected.urgentAverageWait,
+    projectedTightDeadlineAverageWaitMinutes: projected.tightAverageWait,
+    currentRefusedRequests: now.refused,
+    projectedRefusedRequests: projected.refused,
+    projectedDisplacedSharedSessions: projected.displacedShared,
+    projectedSharedStoppedForOthers: projected.sharedStoppedAtStopLevel,
+    holdingUsablePlaces: holding.usable,
+    holdingOccupiedAtBaseline: holding.occupied,
     currentVehiclesWithUsageTime: now.withUsageTime,
     projectedVehiclesWithUsageTime: projected.withUsageTime,
     currentLateVehicles: now.late,
@@ -393,6 +541,7 @@ function simulate(scenarioType, baseline, parameters) {
     currentOnTimePercent: now.onTimePercent,
     projectedOnTimePercent: projected.onTimePercent,
     configuredWeightsLateVehicles: withConfigured.late,
+    configuredWeightsRefusedRequests: withConfigured.refused,
     configuredWeightsAverageWaitMinutes: withConfigured.averageWait,
     chargingTimeline: charging ? projected.timeline.slice(0, 60) : []
   };
@@ -409,17 +558,22 @@ function buildSummary(type, r, parameters) {
     return `${start} simulated ${r.affectedSlotType}-slot occupancy reaches ${r.affectedSlotType === 'Shared' ? r.projectedSharedSlotOccupancyPercent : r.projectedPersonalSlotOccupancyPercent}% (${r.occupancyLevel}).${unserved} This is a simulated forecast, not a live status change.`;
   }
   if (type === 'charger_outage' || type === 'charging_demand') {
+    const demand = parameters.demandDelta ? ` (${parameters.demandDelta} simulated, ${parameters.urgentSharePercent}% with a tight deadline)` : '';
     const opening = type === 'charger_outage'
-      ? `${parameters.chargerOutageCount} charger(s) (${r.outageChargerCodes.join(', ')}) are out of service: ${r.projectedConcurrentChargingCapacity} charger(s) can run under a ${r.hubPowerLimitKw} kW limit${r.projectedChargingQueue ? ` for ${r.projectedChargingQueue} request(s)${parameters.demandDelta ? ` (${parameters.demandDelta} simulated, ${parameters.urgentSharePercent}% of them urgent)` : ''}` : ' and there is no live charging request'}.`
-      : `${r.projectedChargingQueue} charging request(s) (${parameters.demandDelta} simulated, ${parameters.urgentSharePercent}% of them urgent) share ${r.projectedConcurrentChargingCapacity} charger(s) under the Hub's ${r.hubPowerLimitKw} kW limit.`;
-    const wait = r.projectedLongestWaitMinutes === null ? 'Some requests never get a charger.'
-      : !r.projectedChargingQueue ? 'Add charging demand to see the effect on waiting.'
-      : r.projectedLongestWaitMinutes === 0 ? 'No request has to wait.'
-      : `Average wait ${r.projectedAverageWaitMinutes} min, longest ${r.projectedLongestWaitMinutes} min.`;
+      ? `${parameters.chargerOutageCount} charger(s) (${r.outageChargerCodes.join(', ')}) are out of service: ${r.projectedConcurrentChargingCapacity} charger(s) can run under a ${r.hubPowerLimitKw} kW limit${r.projectedChargingQueue ? ` for ${r.projectedChargingQueue} request(s)${demand}` : ' and there is no live charging request'}.`
+      : `${r.projectedChargingQueue} charging request(s)${demand} share ${r.projectedConcurrentChargingCapacity} charger(s) under the Hub's ${r.hubPowerLimitKw} kW limit.`;
+    const refused = r.projectedRefusedRequests
+      ? ` ${r.projectedRefusedRequests} personal request(s) are refused because the Holding area has only ${r.holdingUsablePlaces} usable place(s) for waiting vehicles.` : '';
+    const shared = r.projectedDisplacedSharedSessions || r.projectedSharedStoppedForOthers
+      ? ` Shared vehicles give way ${r.projectedDisplacedSharedSessions + r.projectedSharedStoppedForOthers} time(s) (stop level or displacement).` : '';
+    const wait = r.projectedLongestWaitMinutes === null ? ' Some requests never get a charger.'
+      : !r.projectedChargingQueue ? ' Add charging demand to see the effect on waiting.'
+      : r.projectedLongestWaitMinutes === 0 ? ' No personal request has to wait.'
+      : ` Personal requests wait ${r.projectedAverageWaitMinutes} min on average, ${r.projectedLongestWaitMinutes} min at most.`;
     const late = r.projectedVehiclesWithUsageTime
-      ? ` ${r.projectedLateVehicles} of ${r.projectedVehiclesWithUsageTime} vehicle(s) with a usage time would not be fully charged in time.` : '';
-    const compare = r.usesConfiguredWeights ? '' : ` With the configured weights the same demand gives ${r.configuredWeightsLateVehicles} late vehicle(s).`;
-    return `${opening} Scheduler weights need/urgency/waiting = ${pctWeights(r.weights)}. ${wait}${late}${compare} Live requests are unchanged.`;
+      ? ` ${r.projectedLateVehicles} of ${r.projectedVehiclesWithUsageTime} accepted vehicle(s) with a usage time would not be fully charged in time.` : '';
+    const compare = r.usesConfiguredWeights ? '' : ` With the configured weights the same demand gives ${r.configuredWeightsLateVehicles} late and ${r.configuredWeightsRefusedRequests} refused.`;
+    return `${opening} Scheduler weights need/urgency/waiting = ${pctWeights(r.weights)}.${refused}${shared}${wait}${late}${compare} Live requests are unchanged.`;
   }
   return `${r.projectedAvailableSharedVehicles} shared vehicle(s) would be available at this Hub and its Shared-slot occupancy reaches ${r.projectedSharedSlotOccupancyPercent}% (${r.occupancyLevel}). The scenario highlights a possible distribution imbalance.`;
 }
@@ -429,28 +583,32 @@ function buildRecommendations(type, baseline, results, parameters) {
   const hubId = baseline.hub.id;
   if (type === 'charger_outage' || type === 'charging_demand') {
     const recommendations = [];
-    if (results.projectedLongestWaitMinutes !== 0 || results.projectedLateVehicles > 0) {
+    if (results.projectedLongestWaitMinutes !== 0 || results.projectedLateVehicles > 0 || results.projectedRefusedRequests > 0) {
       recommendations.push({
         type: 'ADJUST_CHARGING', title: 'Review the smart charging schedule',
         description: 'Pass a proposed charging-schedule adjustment to UC-022 for current-state validation.',
-        benefit: results.projectedLateVehicles
-          ? `Helps the ${results.projectedLateVehicles} vehicle(s) that would not be ready in time.`
+        benefit: results.projectedLateVehicles || results.projectedRefusedRequests
+          ? `Helps ${[results.projectedLateVehicles && `the ${results.projectedLateVehicles} vehicle(s) that would not be ready in time`,
+              results.projectedRefusedRequests && `the ${results.projectedRefusedRequests} refused request(s)`].filter(Boolean).join(' and ')}.`
           : results.projectedLongestWaitMinutes === null
             ? 'No charger can run in the scenario: the waiting requests need another plan.'
             : `Helps reduce a simulated wait of up to ${results.projectedLongestWaitMinutes} minutes.`,
         payload: { hubId, affectedHub: baseline.hub.name, projectedQueue: results.projectedChargingQueue,
           concurrentCapacity: results.projectedConcurrentChargingCapacity, longestWaitMinutes: results.projectedLongestWaitMinutes,
-          lateVehicles: results.projectedLateVehicles }
+          lateVehicles: results.projectedLateVehicles, refusedRequests: results.projectedRefusedRequests }
       });
     }
-    if (!results.usesConfiguredWeights && results.projectedLateVehicles < results.configuredWeightsLateVehicles) {
+    const notServed = results.projectedLateVehicles + results.projectedRefusedRequests;
+    const notServedConfigured = results.configuredWeightsLateVehicles + results.configuredWeightsRefusedRequests;
+    if (!results.usesConfiguredWeights && notServed < notServedConfigured) {
       recommendations.push({
         // Same type as other charging-schedule changes (UC-022; the recommendations table allows three types); payload.kind tells them apart.
         type: 'ADJUST_CHARGING', title: 'Review the Charging Scheduler weights',
-        description: `With weights need/urgency/waiting = ${pctWeights(results.weights)} the simulation has ${results.projectedLateVehicles} late vehicle(s) instead of ${results.configuredWeightsLateVehicles} with the configured ${pctWeights(configuredWeights())}. An Admin decides whether to change charging.scheduler.weights in Settings.`,
-        benefit: `${results.configuredWeightsLateVehicles - results.projectedLateVehicles} fewer vehicle(s) not ready in time in this scenario.`,
+        description: `With weights need/urgency/waiting = ${pctWeights(results.weights)} the simulation has ${notServed} vehicle(s) late or refused instead of ${notServedConfigured} with the configured ${pctWeights(configuredWeights())}. An Admin decides whether to change charging.scheduler.weights in Settings.`,
+        benefit: `${notServedConfigured - notServed} fewer vehicle(s) late or refused in this scenario.`,
         payload: { kind: 'scheduler_weights', hubId, affectedHub: baseline.hub.name, testedWeights: results.weights, configuredWeights: configuredWeights(),
-          lateWithTested: results.projectedLateVehicles, lateWithConfigured: results.configuredWeightsLateVehicles }
+          lateWithTested: results.projectedLateVehicles, lateWithConfigured: results.configuredWeightsLateVehicles,
+          refusedWithTested: results.projectedRefusedRequests, refusedWithConfigured: results.configuredWeightsRefusedRequests }
       });
     }
     return recommendations;
@@ -525,6 +683,8 @@ export function getHubBaselineContext(hubId) {
     usableChargerCount: usable.length,
     concurrentChargingCapacity: chargingCapacity(baseline.chargers, limit).concurrent,
     chargingQueue: baseline.chargingQueue.length,
+    sharedOnChargers: baseline.chargingQueue.filter(r => r.kind === 'shared' && ['Assigned', 'Charging'].includes(r.status)).length,
+    holding: holdingAtBaseline(baseline),
     availableSharedVehicles: baseline.vehicles.filter(v => v.kind === 'shared' && v.status === 'Available').length,
     thresholds: { warningPercent: config.thresholds.parkingWarningPercent, criticalPercent: config.thresholds.parkingCriticalPercent },
     defaults: { weights: configuredWeights(), startOccupancyPercent: 90, urgentSharePercent: 30, demandSeed: 1 },

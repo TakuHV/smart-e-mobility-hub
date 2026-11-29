@@ -143,13 +143,16 @@ test('UC-023 what-if inputs: starting occupancy, chosen chargers, Power Limit on
 
 test('UC-023/024 charging weights: the same simulated demand ranked with other Scheduler weights', () => {
   const simulationOperator=addUser('Simulation Operator');
-  // A Hub of its own (5 chargers of 1 kW, 5 kW limit, empty queue) so the result does not depend on other tests.
+  // A Hub of its own (5 chargers of 1 kW, 5 kW limit, empty queue, 20 Holding slots so no request is refused) so the
+  // result does not depend on other tests.
   const hubId=makeId('test-hub-weights');
   const now=nowIso();
   db.prepare(`INSERT INTO hubs (id,code,name,location,open_time,close_time,power_limit_kw,status,sensor_updated_at)
     VALUES (?,?,?,?,'00:00','23:59',5,'Open',?)`).run(hubId,`W-${hubId.slice(-8)}`,'Weights Test Hub','Automated Test',now);
   for (let i=1;i<=5;i++) db.prepare(`INSERT INTO chargers (id,hub_id,code,connector_types_json,power_kw,status,updated_at)
     VALUES (?,?,?,?,1,'Available',?)`).run(`${hubId}-CH${i}`,hubId,`CH-${i}`,JSON.stringify(['Type2']),now);
+  for (let i=1;i<=20;i++) db.prepare(`INSERT INTO parking_slots (id,hub_id,code,slot_type,supported_vehicle_types_json,status,updated_at)
+    VALUES (?,?,?,'Holding',?,'Available',?)`).run(`${hubId}-H${i}`,hubId,`H-${i}`,JSON.stringify(['Motorcycle']),now);
 
   const demand={user:simulationOperator,hubId,scenarioType:'charging_demand',demandDelta:15,urgentSharePercent:40,demandSeed:7};
   const configured=runSimulation(demand);
@@ -160,6 +163,7 @@ test('UC-023/024 charging weights: the same simulated demand ranked with other S
   assert.deepEqual(deadlineFirst.results.chargingTimeline.map(t=>t.id).sort(),configured.results.chargingTimeline.map(t=>t.id).sort());
   // The run with other weights also reports the configured weights on the same demand: that equals the first run.
   assert.equal(deadlineFirst.results.configuredWeightsLateVehicles,configured.results.projectedLateVehicles);
+  assert.equal(configured.results.projectedRefusedRequests,0,'12 usable Holding places: nobody is refused');
   assert.equal(configured.results.projectedVehiclesWithUsageTime,15);
   assert.ok(configured.results.projectedLateVehicles>0,'15 requests on 5 chargers: some are late');
   // The first five start at once, the others wait for a free charger.
@@ -171,6 +175,46 @@ test('UC-023/024 charging weights: the same simulated demand ranked with other S
   assert.throws(()=>runSimulation({...demand,weights:{need:-0.1,urgency:0.6,waiting:0.5}}),err=>err.status===400);
   const compared=compareSimulationRuns({user:simulationOperator,runIds:[configured.id,deadlineFirst.id]});
   assert.ok(compared.metrics.some(m=>m.metric==='projectedLateVehicles'));
+});
+
+test('UC-023 charging what-if follows the Smart Charging rules: shared vehicles give way, Holding limits waiting requests', () => {
+  const simulationOperator=addUser('Simulation Operator');
+  // A Hub like the demo Hubs: 5 chargers of 1 kW, 5 kW limit, 6 Holding slots (40% stays free: 3 usable), and five
+  // shared vehicles already on the chargers: four between 41% and 57%, one at 92% (only using idle charger time).
+  const hubId=makeId('test-hub-rules');
+  const now=nowIso();
+  db.prepare(`INSERT INTO hubs (id,code,name,location,open_time,close_time,power_limit_kw,status,sensor_updated_at)
+    VALUES (?,?,?,?,'00:00','23:59',5,'Open',?)`).run(hubId,`R-${hubId.slice(-8)}`,'Rules Test Hub','Automated Test',now);
+  for (let i=1;i<=6;i++) db.prepare(`INSERT INTO parking_slots (id,hub_id,code,slot_type,supported_vehicle_types_json,status,updated_at)
+    VALUES (?,?,?,'Holding',?,'Available',?)`).run(`${hubId}-H${i}`,hubId,`H-${i}`,JSON.stringify(['Motorcycle']),now);
+  [41,45,49,53,92].forEach((battery,index)=>{
+    const i=index+1;
+    db.prepare(`INSERT INTO chargers (id,hub_id,code,connector_types_json,power_kw,status,updated_at)
+      VALUES (?,?,?,?,1,'Charging',?)`).run(`${hubId}-CH${i}`,hubId,`CH-${i}`,JSON.stringify(['Type2']),now);
+    db.prepare(`INSERT INTO vehicles (id,plate,vehicle_type,connector_type,kind,hub_id,owner_id,battery_level,status,updated_at)
+      VALUES (?,?,?,?, 'shared', ?, NULL, ?, 'Available', ?)`).run(`${hubId}-V${i}`,`RU-${hubId.slice(-6)}-${i}`,'Motorcycle','Type2',hubId,battery,now);
+    db.prepare(`INSERT INTO charging_requests (id,user_id,vehicle_id,hub_id,request_type,status,battery_level,registered_at,created_at,charger_id)
+      VALUES (?,NULL,?,?,'shared_automatic','Charging',?,?,?,?)`).run(`${hubId}-R${i}`,`${hubId}-V${i}`,hubId,battery,now,now,`${hubId}-CH${i}`);
+  });
+
+  const run=runSimulation({user:simulationOperator,hubId,scenarioType:'charging_demand',demandDelta:12,urgentSharePercent:50,demandSeed:4});
+  const r=run.results;
+  const rows=r.chargingTimeline;
+  const shared=rows.filter(t=>t.kind==='shared');
+  const personal=rows.filter(t=>t.kind==='personal');
+  // The vehicle at 92% gives way first; vehicles below 90% are displaced only by a request that clearly outranks them.
+  assert.match(shared.find(t=>t.battery===92).outcome,/(stopped|gave way) at 92%/);
+  assert.ok(shared.some(t=>t.outcome.startsWith('displaced')),'a personal request displaces a shared vehicle');
+  assert.ok(personal.every(t=>['charging','charged'].includes(t.outcome)||t.outcome.startsWith('refused')),'a personal request is never displaced');
+  // At most 3 personal requests wait (6 Holding slots, 40% kept free); the others are refused, as the live system does.
+  const accepted=personal.filter(t=>!t.outcome.startsWith('refused'));
+  assert.ok(accepted.filter(t=>t.waitMinutes>0).length<=3);
+  assert.equal(r.projectedRefusedRequests,personal.length-accepted.length);
+  assert.ok(r.projectedRefusedRequests>0);
+  assert.equal(r.holdingUsablePlaces,3);
+  assert.match(r.summary,/refused because the Holding area/);
+  // Live data is unchanged.
+  assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM charging_requests WHERE hub_id=? AND status='Charging'`).get(hubId).n,5);
 });
 
 test('Shared vehicle Move Vehicle Request cycle: TO_CHARGER and FROM_CHARGER keep charger occupied until Done', () => {

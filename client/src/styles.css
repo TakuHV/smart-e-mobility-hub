@@ -417,7 +417,7 @@ tr.same td:first-child { color: var(--muted); }
 .sim-verdict.warning { background: var(--amber-soft); border-color: #f1d8a2; }
 .sim-verdict.critical { background: var(--red-soft); border-color: #f2c4c1; }
 .chip.muted-chip { color: var(--muted); }
-.sim-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 14px; }
+.sim-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 10px; margin: 4px 0 14px; }
 .sim-kpi { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; border-top: 3px solid var(--line-strong); }
 .sim-kpi.better { border-top-color: var(--green); }
 .sim-kpi.worse { border-top-color: var(--red); }
@@ -445,8 +445,10 @@ tr.same td:first-child { color: var(--muted); }
 .sim-weight-compare b { font-family: Manrope, sans-serif; font-size: 20px; color: var(--text); }
 .sim-weight-compare small { font-size: 11.5px; color: var(--muted); }
 .sim-weight-compare em { align-self: center; font-style: normal; font-size: 20px; color: var(--muted); }
-.sim-order table td, .sim-order table th { padding: 8px 10px; }
+.sim-order table td, .sim-order table th { padding: 8px 8px; }
 .sim-order tr.late td { background: #fff6f5; }
+.sim-order tr.shared td { background: #f8fafc; color: var(--text-2); }
+.sim-order td:last-child { white-space: nowrap; }
 .sim-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: var(--surface-3); color: var(--text-2); vertical-align: middle; }
 .sim-tag.urgent { background: var(--red-soft); color: var(--red); }
 .sim-ok { color: var(--green); font-weight: 700; }
