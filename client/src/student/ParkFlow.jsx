@@ -134,7 +134,9 @@ export default function ParkFlow({ onClose }) {
         <div className="trip-big"><div className="emoji">🅿️</div><h2>Spot {r.slot_code}</h2><p>{r.hub_name} · {r.plate}</p><p>{fmt(r.start_at)} – {fmt(r.end_at)}</p></div>
         {r.status === 'Confirmed' && <div style={{ textAlign: 'center' }}><Countdown until={started ? r.expires_at : r.start_at} label={started ? 'Arrive within' : 'Starts in'} overLabel="expired"/></div>}
         {r.status === 'In Progress' && <div style={{ textAlign: 'center' }}><Countdown until={r.end_at} label="Time left" overLabel="over by" warnSeconds={600}/></div>}
-        {r.status === 'Confirmed' && started && <button className="stu-btn" disabled={busy} onClick={() => act(r.id, 'arrive', 'Welcome! Your parking has started.')}>I have arrived</button>}
+        {/* "I have arrived" first; it works from the start time (UC-008). Cancel stays below and only before the start (BR-13). */}
+        {r.status === 'Confirmed' && <button className="stu-btn" disabled={busy || !started} onClick={() => act(r.id, 'arrive', 'Welcome! Your parking has started.')}>I have arrived</button>}
+        {r.status === 'Confirmed' && !started && <div className="stu-note" style={{ textAlign: 'center' }}>You can check in from <b>{fmt(r.start_at)}</b>.</div>}
         {r.status === 'Confirmed' && !started && <button className="stu-btn danger" disabled={busy} onClick={() => act(r.id, 'cancel', 'Reservation cancelled.')}>Cancel reservation</button>}
         {r.status === 'In Progress' && <button className="stu-btn" disabled={busy} onClick={() => act(r.id, 'complete', 'Safe travels! The spot is free again.')}>I am leaving now</button>}
       </div>;
