@@ -1,0 +1,1058 @@
+<mxfile host="Electron" pages="5">
+  <diagram id="cd1" name="1-CoreDomain">
+    <mxGraphModel dx="1946" dy="1379" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1950" pageHeight="1250" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=22;fontStyle=1" value="Class Diagram - Core Domain (Hub, Vehicle, Parking, Charger, Booking)" vertex="1">
+          <mxGeometry height="30" width="1000" x="40" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="Slot" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="ParkingSlot" vertex="1">
+          <mxGeometry height="141" width="270" x="40" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="Slot_b" parent="Slot" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ code: string&lt;br&gt;+ slotType: SlotType&lt;br&gt;+ supportedVehicleTypes: VehicleType[]&lt;br&gt;+ status: SlotStatus&lt;br&gt;+ currentVehicleId: string [0..1]&lt;br&gt;+ updatedAt: datetime" vertex="1">
+          <mxGeometry height="115" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Hub" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="Hub" vertex="1">
+          <mxGeometry height="171" width="270" x="380" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="Hub_b" parent="Hub" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ code: string&lt;br&gt;+ name: string&lt;br&gt;+ location: string&lt;br&gt;+ openTime: time&lt;br&gt;+ closeTime: time&lt;br&gt;+ powerLimitKw: number&lt;br&gt;+ status: HubStatus&lt;br&gt;+ sensorUpdatedAt: datetime" vertex="1">
+          <mxGeometry height="145" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Charger" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="Charger" vertex="1">
+          <mxGeometry height="141" width="270" x="720" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="Charger_b" parent="Charger" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ code: string&lt;br&gt;+ connectorTypes: ConnectorType[]&lt;br&gt;+ powerKw: number&lt;br&gt;+ status: ChargerStatus&lt;br&gt;+ currentVehicleId: string [0..1]&lt;br&gt;+ updatedAt: datetime" vertex="1">
+          <mxGeometry height="115" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="PR" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="ParkingReservation" vertex="1">
+          <mxGeometry height="186" width="270" x="40" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="PR_b" parent="PR" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ hubId: string&lt;br&gt;+ status: ReservationStatus&lt;br&gt;+ startAt: datetime&lt;br&gt;+ endAt: datetime&lt;br&gt;+ expiresAt: datetime&lt;br&gt;+ arrivedAt: datetime [0..1]&lt;br&gt;+ completedAt: datetime [0..1]&lt;br&gt;+ overstayFlaggedAt: datetime [0..1]&lt;br&gt;+ createdAt: datetime" vertex="1">
+          <mxGeometry height="160" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Veh" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="Vehicle" vertex="1">
+          <mxGeometry height="171" width="270" x="380" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="Veh_b" parent="Veh" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ plate: string&lt;br&gt;+ vehicleType: VehicleType&lt;br&gt;+ connectorType: ConnectorType&lt;br&gt;+ kind: VehicleKind&lt;br&gt;+ batteryLevel: int (0..100)&lt;br&gt;+ status: VehicleStatus&lt;br&gt;+ nextRequiredUsageAt: datetime [0..1]&lt;br&gt;+ updatedAt: datetime" vertex="1">
+          <mxGeometry height="145" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="User" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="User" vertex="1">
+          <mxGeometry height="111" width="270" x="380" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="User_b" parent="User" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ fullName: string&lt;br&gt;+ role: Role&lt;br&gt;+ status: UserStatus&lt;br&gt;+ createdAt: datetime" vertex="1">
+          <mxGeometry height="85" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Book" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="Booking" vertex="1">
+          <mxGeometry height="186" width="270" x="720" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="Book_b" parent="Book" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ hubId: string&lt;br&gt;+ status: BookingStatus&lt;br&gt;+ pickupDeadline: datetime&lt;br&gt;+ startedAt: datetime [0..1]&lt;br&gt;+ returnedAt: datetime [0..1]&lt;br&gt;+ startBattery: int [0..1]&lt;br&gt;+ overdueAt: datetime [0..1]&lt;br&gt;+ destinationHubId: string [0..1]&lt;br&gt;+ createdAt: datetime" vertex="1">
+          <mxGeometry height="160" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="RoleE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;Role" vertex="1">
+          <mxGeometry height="108" width="230" x="1061" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="RoleE_b" parent="RoleE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Student&lt;br&gt;Operator&lt;br&gt;Simulation Operator&lt;br&gt;Admin" vertex="1">
+          <mxGeometry height="70" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="UStE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;UserStatus" vertex="1">
+          <mxGeometry height="78" width="230" x="1061" y="192" as="geometry" />
+        </mxCell>
+        <mxCell id="UStE_b" parent="UStE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Active&lt;br&gt;Deactivated" vertex="1">
+          <mxGeometry height="40" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="HStE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;HubStatus" vertex="1">
+          <mxGeometry height="78" width="230" x="1061" y="284" as="geometry" />
+        </mxCell>
+        <mxCell id="HStE_b" parent="HStE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Open&lt;br&gt;Closed" vertex="1">
+          <mxGeometry height="40" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="VKE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;VehicleKind" vertex="1">
+          <mxGeometry height="78" width="230" x="1061" y="376" as="geometry" />
+        </mxCell>
+        <mxCell id="VKE_b" parent="VKE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="shared&lt;br&gt;personal" vertex="1">
+          <mxGeometry height="40" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="VTE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;VehicleType" vertex="1">
+          <mxGeometry height="63" width="230" x="1061" y="468" as="geometry" />
+        </mxCell>
+        <mxCell id="VTE_b" parent="VTE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Motorcycle (MVP)" vertex="1">
+          <mxGeometry height="25" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="CTE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;ConnectorType" vertex="1">
+          <mxGeometry height="78" width="230" x="1061" y="545" as="geometry" />
+        </mxCell>
+        <mxCell id="CTE_b" parent="CTE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Type2&lt;br&gt;GB/T" vertex="1">
+          <mxGeometry height="40" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="STE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;SlotType" vertex="1">
+          <mxGeometry height="93" width="230" x="1061" y="637" as="geometry" />
+        </mxCell>
+        <mxCell id="STE_b" parent="STE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Shared&lt;br&gt;Personal&lt;br&gt;Holding" vertex="1">
+          <mxGeometry height="55" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="VSE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;VehicleStatus" vertex="1">
+          <mxGeometry height="183" width="230" x="1311" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="VSE_b" parent="VSE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Available&lt;br&gt;Reserved&lt;br&gt;In Use&lt;br&gt;Needs Charging&lt;br&gt;Charging&lt;br&gt;Parked&lt;br&gt;In Transfer&lt;br&gt;Out of Service&lt;br&gt;Retired" vertex="1">
+          <mxGeometry height="145" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="SSE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;SlotStatus" vertex="1">
+          <mxGeometry height="108" width="230" x="1311" y="267" as="geometry" />
+        </mxCell>
+        <mxCell id="SSE_b" parent="SSE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Available&lt;br&gt;Reserved&lt;br&gt;Occupied&lt;br&gt;Out of Service" vertex="1">
+          <mxGeometry height="70" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="CSE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;ChargerStatus" vertex="1">
+          <mxGeometry height="123" width="230" x="1311" y="389" as="geometry" />
+        </mxCell>
+        <mxCell id="CSE_b" parent="CSE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Available&lt;br&gt;Assigned&lt;br&gt;Charging&lt;br&gt;Awaiting Removal&lt;br&gt;Out of Service" vertex="1">
+          <mxGeometry height="85" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="BSE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;BookingStatus" vertex="1">
+          <mxGeometry height="138" width="230" x="1311" y="526" as="geometry" />
+        </mxCell>
+        <mxCell id="BSE_b" parent="BSE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Confirmed&lt;br&gt;In Progress&lt;br&gt;Overdue&lt;br&gt;Completed&lt;br&gt;Cancelled&lt;br&gt;Expired" vertex="1">
+          <mxGeometry height="100" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="RSE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;ReservationStatus" vertex="1">
+          <mxGeometry height="123" width="230" x="1311" y="678" as="geometry" />
+        </mxCell>
+        <mxCell id="RSE_b" parent="RSE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Confirmed&lt;br&gt;In Progress&lt;br&gt;Completed&lt;br&gt;Cancelled&lt;br&gt;Expired" vertex="1">
+          <mxGeometry height="85" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="nt" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="camelCase attributes map to the snake_case columns in server/src/database/schema.sql. Entities hold attributes only; behaviour lives in the services (Service Layer page). Booking.hubId, Booking.destinationHubId and ParkingReservation.hubId are foreign keys to Hub (lines omitted for readability)." vertex="1">
+          <mxGeometry height="70" width="560" x="40" y="934" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" edge="1" parent="1" source="Hub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.606;entryDx=0;entryDy=0;" target="Slot" value="has">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a1_m0" connectable="0" parent="a1" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a1_m1" connectable="0" parent="a1" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a2" edge="1" parent="1" source="Hub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.606;entryDx=0;entryDy=0;" target="Charger" value="has">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a2_m0" connectable="0" parent="a2" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a2_m1" connectable="0" parent="a2" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a3" edge="1" parent="1" source="Hub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="Veh" value="parked at">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a3_m0" connectable="0" parent="a3" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a3_m1" connectable="0" parent="a3" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a4" edge="1" parent="1" source="Slot" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="PR" value="reserved by">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a4_m0" connectable="0" parent="a4" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a4_m1" connectable="0" parent="a4" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a5" edge="1" parent="1" source="Veh" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0;exitY=0.7;exitDx=0;exitDy=0;entryX=0.85;entryY=0;entryDx=0;entryDy=0;" target="PR" value="reserved for">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="269.5" y="459.7" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="a5_m0" connectable="0" parent="a5" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a5_m1" connectable="0" parent="a5" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a6" edge="1" parent="1" source="Veh" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0.2;entryY=1;entryDx=0;entryDy=0;" target="Charger" value="charging at">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a6_m0" connectable="0" parent="a6" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a6_m1" connectable="0" parent="a6" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a8" edge="1" parent="1" source="User" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="Veh" value="owns">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a8_m0" connectable="0" parent="a8" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a8_m1" connectable="0" parent="a8" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a9" edge="1" parent="1" source="User" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.298;entryDx=0;entryDy=0;" target="PR" value="makes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a9_m0" connectable="0" parent="a9" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a9_m1" connectable="0" parent="a9" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a10" edge="1" parent="1" source="User" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.298;entryDx=0;entryDy=0;" target="Book" value="makes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a10_m0" connectable="0" parent="a10" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a10_m1" connectable="0" parent="a10" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a11" edge="1" parent="1" source="Veh" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.8;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="Book" value="booked in">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a11_m0" connectable="0" parent="a11" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a11_m1" connectable="0" parent="a11" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="cd2" name="2-SmartCharging">
+    <mxGraphModel grid="0" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1950" pageHeight="1050" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=22;fontStyle=1" value="Class Diagram - Smart Charging (ChargingRequest, MoveVehicleRequest)" vertex="1">
+          <mxGeometry height="30" width="1000" x="40" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="User" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="User" vertex="1">
+          <mxGeometry height="35" width="180" x="36" y="86" as="geometry" />
+        </mxCell>
+        <mxCell id="Hub" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="Hub" vertex="1">
+          <mxGeometry height="35" width="180" x="284" y="86" as="geometry" />
+        </mxCell>
+        <mxCell id="Charger" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="Charger" vertex="1">
+          <mxGeometry height="35" width="180" x="579" y="89" as="geometry" />
+        </mxCell>
+        <mxCell id="Veh" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="Vehicle" vertex="1">
+          <mxGeometry height="35" width="180" x="822" y="86" as="geometry" />
+        </mxCell>
+        <mxCell id="CR" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="ChargingRequest" vertex="1">
+          <mxGeometry height="276" width="270" x="239" y="239" as="geometry" />
+        </mxCell>
+        <mxCell id="CR_b" parent="CR" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ requestType: ChargingRequestType&lt;br&gt;+ status: ChargingRequestStatus&lt;br&gt;+ batteryLevel: int&lt;br&gt;+ nextRequiredUsageAt: datetime [0..1]&lt;br&gt;+ registeredAt: datetime&lt;br&gt;+ assignedAt: datetime [0..1]&lt;br&gt;+ connectDeadline: datetime [0..1]&lt;br&gt;+ chargingStartedAt: datetime [0..1]&lt;br&gt;+ startBattery: int [0..1]&lt;br&gt;+ chargingCompletedAt: datetime [0..1]&lt;br&gt;+ overstayFlaggedAt: datetime [0..1]&lt;br&gt;+ estimatedStartAt: datetime [0..1]&lt;br&gt;+ availableFrom: datetime [0..1]&lt;br&gt;+ priorityScore: number&lt;br&gt;+ createdAt: datetime" vertex="1">
+          <mxGeometry height="250" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="MVR" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="MoveVehicleRequest" vertex="1">
+          <mxGeometry height="201" width="270" x="822" y="236" as="geometry" />
+        </mxCell>
+        <mxCell id="MVR_b" parent="MVR" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ direction: MoveDirection&lt;br&gt;+ status: MoveStatus&lt;br&gt;+ destination: MoveDestination&lt;br&gt;+ assignedTo: string [0..1]&lt;br&gt;+ requestedAt: datetime&lt;br&gt;+ startedAt: datetime [0..1]&lt;br&gt;+ completedAt: datetime [0..1]&lt;br&gt;+ autoSendAt: datetime [0..1]&lt;br&gt;+ sentAt: datetime [0..1]&lt;br&gt;+ note: string [0..1]" vertex="1">
+          <mxGeometry height="175" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="E1" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;ChargingRequestType" vertex="1">
+          <mxGeometry height="78" width="190" x="73" y="550" as="geometry" />
+        </mxCell>
+        <mxCell id="E1_b" parent="E1" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="personal&lt;br&gt;shared_automatic" vertex="1">
+          <mxGeometry height="40" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="E2" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;ChargingRequestStatus" vertex="1">
+          <mxGeometry height="138" width="190" x="279" y="550" as="geometry" />
+        </mxCell>
+        <mxCell id="E2_b" parent="E2" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Queued&lt;br&gt;Assigned&lt;br&gt;Charging&lt;br&gt;Completed&lt;br&gt;Cancelled&lt;br&gt;Expired" vertex="1">
+          <mxGeometry height="100" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="E3" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;MoveDirection" vertex="1">
+          <mxGeometry height="78" width="190" x="488" y="550" as="geometry" />
+        </mxCell>
+        <mxCell id="E3_b" parent="E3" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="TO_CHARGER&lt;br&gt;FROM_CHARGER" vertex="1">
+          <mxGeometry height="40" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="E4" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;MoveStatus" vertex="1">
+          <mxGeometry height="108" width="190" x="696" y="550" as="geometry" />
+        </mxCell>
+        <mxCell id="E4_b" parent="E4" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Requested&lt;br&gt;In Progress&lt;br&gt;Done&lt;br&gt;Cancelled" vertex="1">
+          <mxGeometry height="70" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="E5" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;MoveDestination" vertex="1">
+          <mxGeometry height="78" width="190" x="902" y="550" as="geometry" />
+        </mxCell>
+        <mxCell id="E5_b" parent="E5" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Slot&lt;br&gt;Holding" vertex="1">
+          <mxGeometry height="40" width="190" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="nt" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="There is no separate ChargingSession table: a charging session is stored in the chargingStartedAt / chargingCompletedAt columns of ChargingRequest. DB constraints: one active ChargingRequest per vehicle, one vehicle per charger, and one open MoveVehicleRequest per (ChargingRequest, direction)." vertex="1">
+          <mxGeometry height="80" width="800" x="40" y="719" as="geometry" />
+        </mxCell>
+        <mxCell id="b1" edge="1" parent="1" source="Hub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="CR" value="at hub">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="b1_m0" connectable="0" parent="b1" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b1_m1" connectable="0" parent="b1" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b2" edge="1" parent="1" source="User" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.06;entryDx=0;entryDy=0;" target="CR" value="requested by">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="b2_m0" connectable="0" parent="b2" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b2_m1" connectable="0" parent="b2" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b3" edge="1" parent="1" source="Veh" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;" target="CR" value="for vehicle">
+          <mxGeometry relative="1" x="-0.4395" as="geometry">
+            <Array as="points"><mxPoint x="858" y="170" /><mxPoint x="545" y="170" /><mxPoint x="545" y="321.8" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="b3_m0" connectable="0" parent="b3" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint x="-1" y="-28" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b3_m1" connectable="0" parent="b3" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.8273" as="geometry">
+            <mxPoint x="-1" y="26" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b4" edge="1" parent="1" source="Charger" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.932;entryY=0;entryDx=0;entryDy=0;" target="CR" value="assigned">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="490" y="106.5" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="b4_m0" connectable="0" parent="b4" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b4_m1" connectable="0" parent="b4" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b5" edge="1" parent="1" source="Charger" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.1;entryDx=0;entryDy=0;" target="MVR" value="target">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="b5_m0" connectable="0" parent="b5" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b5_m1" connectable="0" parent="b5" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b6" edge="1" parent="1" source="CR" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.6;exitDx=0;exitDy=0;entryX=0;entryY=0.6;entryDx=0;entryDy=0;" target="MVR" value="has moves">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="b6_m0" connectable="0" parent="b6" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint x="-7" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b6_m1" connectable="0" parent="b6" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint x="4" y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b7" edge="1" parent="1" source="Veh" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=0;entryDx=0;entryDy=0;" target="MVR" value="moves">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="b7_m0" connectable="0" parent="b7" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-8" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="b7_m1" connectable="0" parent="b7" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="cd3" name="3-Incident-Violation">
+    <mxGraphModel dx="1610" dy="1141" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1950" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=22;fontStyle=1" value="Class Diagram - Incident, Violation, Notification, Audit, Settings" vertex="1">
+          <mxGeometry height="30" width="1000" x="40" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="Hub" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="Hub" vertex="1">
+          <mxGeometry height="40" width="180" x="66" y="81" as="geometry" />
+        </mxCell>
+        <mxCell id="Veh" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="Vehicle" vertex="1">
+          <mxGeometry height="40" width="180" x="261" y="81" as="geometry" />
+        </mxCell>
+        <mxCell id="Charger" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="Charger" vertex="1">
+          <mxGeometry height="40" width="180" x="456" y="81" as="geometry" />
+        </mxCell>
+        <mxCell id="Slot" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="ParkingSlot" vertex="1">
+          <mxGeometry height="40" width="180" x="658" y="81" as="geometry" />
+        </mxCell>
+        <mxCell id="User" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="User" vertex="1">
+          <mxGeometry height="40" width="180" x="860" y="81" as="geometry" />
+        </mxCell>
+        <mxCell id="Inc" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="Incident" vertex="1">
+          <mxGeometry height="216" width="460" x="321" y="237" as="geometry" />
+        </mxCell>
+        <mxCell id="Inc_b" parent="Inc" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ category: IncidentCategory&lt;br&gt;+ severity: IncidentSeverity&lt;br&gt;+ status: IncidentStatus&lt;br&gt;+ source: IncidentSource&lt;br&gt;+ summary: string&lt;br&gt;+ reportedBy: string [0..1]&lt;br&gt;+ assignedTo: string [0..1]&lt;br&gt;+ resolutionNote: string [0..1]&lt;br&gt;+ createdAt: datetime&lt;br&gt;+ updatedAt: datetime&lt;br&gt;+ resolvedAt: datetime [0..1]" vertex="1">
+          <mxGeometry height="190" width="755" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Vio" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="Violation" vertex="1">
+          <mxGeometry height="156" width="270" x="860" y="411" as="geometry" />
+        </mxCell>
+        <mxCell id="Vio_b" parent="Vio" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ points: int (&gt; 0)&lt;br&gt;+ reason: string&lt;br&gt;+ sourceType: string&lt;br&gt;+ sourceId: string&lt;br&gt;+ recordedAt: datetime&lt;br&gt;+ expiresAt: datetime&lt;br&gt;+ status: ViolationStatus" vertex="1">
+          <mxGeometry height="130" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Not" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="Notification" vertex="1">
+          <mxGeometry height="186" width="270" x="860" y="671" as="geometry" />
+        </mxCell>
+        <mxCell id="Not_b" parent="Not" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ audienceRole: Role [0..1]&lt;br&gt;+ kind: string&lt;br&gt;+ entityType: string&lt;br&gt;+ entityId: string&lt;br&gt;+ title: string&lt;br&gt;+ message: string&lt;br&gt;+ severity: NotificationSeverity&lt;br&gt;+ createdAt: datetime&lt;br&gt;+ readAt: datetime [0..1]" vertex="1">
+          <mxGeometry height="160" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Aud" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="AuditLog" vertex="1">
+          <mxGeometry height="141" width="270" x="171" y="483" as="geometry" />
+        </mxCell>
+        <mxCell id="Aud_b" parent="Aud" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ entityType: string&lt;br&gt;+ entityId: string&lt;br&gt;+ action: string&lt;br&gt;+ detailsJson: json&lt;br&gt;+ responsibleUser: string&lt;br&gt;+ createdAt: datetime" vertex="1">
+          <mxGeometry height="115" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Set" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="AppSetting" vertex="1">
+          <mxGeometry height="96" width="270" x="511" y="483" as="geometry" />
+        </mxCell>
+        <mxCell id="Set_b" parent="Set" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ key: string&lt;br&gt;+ valueJson: json&lt;br&gt;+ updatedAt: datetime&lt;br&gt;+ updatedBy: string" vertex="1">
+          <mxGeometry height="70" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="F1" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;IncidentCategory" vertex="1">
+          <mxGeometry height="123" width="150" x="146" y="805" as="geometry" />
+        </mxCell>
+        <mxCell id="F1_b" parent="F1" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Vehicle fault&lt;br&gt;Charger fault&lt;br&gt;Slot blocked&lt;br&gt;Safety&lt;br&gt;Other" vertex="1">
+          <mxGeometry height="85" width="150" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="F2" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;IncidentSeverity" vertex="1">
+          <mxGeometry height="93" width="150" x="340" y="805" as="geometry" />
+        </mxCell>
+        <mxCell id="F2_b" parent="F2" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Low&lt;br&gt;Medium&lt;br&gt;High" vertex="1">
+          <mxGeometry height="55" width="150" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="F3" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;IncidentSource" vertex="1">
+          <mxGeometry height="93" width="150" x="533" y="803" as="geometry" />
+        </mxCell>
+        <mxCell id="F3_b" parent="F3" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="return&lt;br&gt;student&lt;br&gt;operator" vertex="1">
+          <mxGeometry height="55" width="150" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="F4" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;IncidentStatus" vertex="1">
+          <mxGeometry height="93" width="150" x="146" y="665" as="geometry" />
+        </mxCell>
+        <mxCell id="F4_b" parent="F4" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Open&lt;br&gt;In Progress&lt;br&gt;Resolved" vertex="1">
+          <mxGeometry height="55" width="150" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="F5" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;ViolationStatus" vertex="1">
+          <mxGeometry height="108" width="150" x="340" y="665" as="geometry" />
+        </mxCell>
+        <mxCell id="F5_b" parent="F5" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Recorded&lt;br&gt;Upheld&lt;br&gt;Disputed&lt;br&gt;Dismissed" vertex="1">
+          <mxGeometry height="70" width="150" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="F6" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;NotificationSeverity" vertex="1">
+          <mxGeometry height="93" width="150" x="533" y="665" as="geometry" />
+        </mxCell>
+        <mxCell id="F6_b" parent="F6" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="info&lt;br&gt;warning&lt;br&gt;critical" vertex="1">
+          <mxGeometry height="55" width="150" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="nt" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="Incident has only three states: Open -&gt; In Progress -&gt; Resolved (no Closed state). Violation.sourceType / sourceId point to the record that caused the violation (not a foreign key); each source is recorded at most once. Incident.reportedBy / assignedTo hold user ids without a DB foreign key. AuditLog is append-only; AppSetting stores the parameters changed in the Admin area." vertex="1">
+          <mxGeometry height="70" width="900" x="176" y="974" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" edge="1" parent="1" source="Hub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.1;entryDx=0;entryDy=0;" target="Inc" value="at hub">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c1_m0" connectable="0" parent="c1" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c1_m1" connectable="0" parent="c1" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c2" edge="1" parent="1" source="Veh" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.05;entryY=0;entryDx=0;entryDy=0;" target="Inc" value="about">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c2_m0" connectable="0" parent="c2" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c2_m1" connectable="0" parent="c2" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c3" edge="1" parent="1" source="Charger" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.49;entryY=0;entryDx=0;entryDy=0;" target="Inc" value="about">
+          <mxGeometry relative="1" x="-0.1715" y="-3" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c3_m0" connectable="0" parent="c3" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c3_m1" connectable="0" parent="c3" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c4" edge="1" parent="1" source="Slot" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.86;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" target="Inc" value="about">
+          <mxGeometry relative="1" x="-0.235" y="-2" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c4_m0" connectable="0" parent="c4" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.8309" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c4_m1" connectable="0" parent="c4" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c5" edge="1" parent="1" source="User" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.1;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.25;entryDx=0;entryDy=0;" target="Inc" value="reports / handles">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c5_m0" connectable="0" parent="c5" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c5_m1" connectable="0" parent="c5" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c6" edge="1" parent="1" source="User" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;" target="Vio" value="has">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c6_m0" connectable="0" parent="c6" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c6_m1" connectable="0" parent="c6" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c7" edge="1" parent="1" source="User" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;" target="Not" value="targets">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1170" y="96" />
+              <mxPoint x="1170" y="726.8" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c7_m0" connectable="0" parent="c7" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c7_m1" connectable="0" parent="c7" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="cd4" name="4-Network-WhatIf">
+    <mxGraphModel grid="0" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1950" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=22;fontStyle=1" value="Class Diagram - Network Operations and What-if Simulation" vertex="1">
+          <mxGeometry height="30" width="1000" x="40" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="Hub" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="Hub" vertex="1">
+          <mxGeometry height="30" width="210" x="40" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="Veh" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="Vehicle" vertex="1">
+          <mxGeometry height="30" width="210" x="380" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="Slot" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="ParkingSlot" vertex="1">
+          <mxGeometry height="30" width="210" x="720" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="User" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#555555;fontSize=13;dashed=1;" value="User" vertex="1">
+          <mxGeometry height="30" width="210" x="1204" y="77" as="geometry" />
+        </mxCell>
+        <mxCell id="RT" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="RedistributionTask" vertex="1">
+          <mxGeometry height="156" width="270" x="380" y="260" as="geometry" />
+        </mxCell>
+        <mxCell id="RT_b" parent="RT" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ status: TaskStatus&lt;br&gt;+ reason: string&lt;br&gt;+ requestedBy: string&lt;br&gt;+ assignedTo: string [0..1]&lt;br&gt;+ requestedAt: datetime&lt;br&gt;+ startedAt: datetime [0..1]&lt;br&gt;+ completedAt: datetime [0..1]" vertex="1">
+          <mxGeometry height="130" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="HR" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="HubRedirect" vertex="1">
+          <mxGeometry height="126" width="270" x="50" y="495" as="geometry" />
+        </mxCell>
+        <mxCell id="HR_b" parent="HR" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ reason: string&lt;br&gt;+ status: RedirectStatus&lt;br&gt;+ createdBy: string&lt;br&gt;+ createdAt: datetime&lt;br&gt;+ endedAt: datetime [0..1]" vertex="1">
+          <mxGeometry height="100" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Hand" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="RecommendationHandoff" vertex="1">
+          <mxGeometry height="126" width="270" x="848" y="286" as="geometry" />
+        </mxCell>
+        <mxCell id="Hand_b" parent="Hand" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ targetWorkflow: string&lt;br&gt;+ status: HandoffStatus&lt;br&gt;+ prefilledPayload: json&lt;br&gt;+ createdAt: datetime&lt;br&gt;+ completedAt: datetime [0..1]" vertex="1">
+          <mxGeometry height="100" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Rec" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="Recommendation" vertex="1">
+          <mxGeometry height="171" width="270" x="848" y="523" as="geometry" />
+        </mxCell>
+        <mxCell id="Rec_b" parent="Rec" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ type: RecommendationType&lt;br&gt;+ title: string&lt;br&gt;+ description: string&lt;br&gt;+ projectedBenefit: string&lt;br&gt;+ payload: json&lt;br&gt;+ status: RecommendationStatus&lt;br&gt;+ createdAt: datetime&lt;br&gt;+ decidedAt: datetime [0..1]" vertex="1">
+          <mxGeometry height="145" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="Run" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="SimulationRun" vertex="1">
+          <mxGeometry height="141" width="208" x="1211" y="538" as="geometry" />
+        </mxCell>
+        <mxCell id="Run_b" parent="Run" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ scenarioType: ScenarioType&lt;br&gt;+ label: string&lt;br&gt;+ baseline: json&lt;br&gt;+ parameters: json&lt;br&gt;+ results: json&lt;br&gt;+ createdAt: datetime" vertex="1">
+          <mxGeometry height="115" width="270" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="G1" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;TaskStatus" vertex="1">
+          <mxGeometry height="108" width="230" x="403" y="848" as="geometry" />
+        </mxCell>
+        <mxCell id="G1_b" parent="G1" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Requested&lt;br&gt;In Progress&lt;br&gt;Done&lt;br&gt;Cancelled" vertex="1">
+          <mxGeometry height="70" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="G2" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;RedirectStatus" vertex="1">
+          <mxGeometry height="78" width="230" x="663" y="848" as="geometry" />
+        </mxCell>
+        <mxCell id="G2_b" parent="G2" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Active&lt;br&gt;Ended" vertex="1">
+          <mxGeometry height="40" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="G3" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;ScenarioType" vertex="1">
+          <mxGeometry height="123" width="230" x="923" y="848" as="geometry" />
+        </mxCell>
+        <mxCell id="G3_b" parent="G3" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="parking_surge&lt;br&gt;capacity_pressure&lt;br&gt;charger_outage&lt;br&gt;charging_demand&lt;br&gt;vehicle_imbalance" vertex="1">
+          <mxGeometry height="85" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="G4" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;RecommendationType" vertex="1">
+          <mxGeometry height="93" width="230" x="403" y="732" as="geometry" />
+        </mxCell>
+        <mxCell id="G4_b" parent="G4" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="REDISTRIBUTE_VEHICLES&lt;br&gt;ADJUST_CHARGING&lt;br&gt;REDIRECT_USERS" vertex="1">
+          <mxGeometry height="55" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="G5" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;RecommendationStatus" vertex="1">
+          <mxGeometry height="108" width="230" x="663" y="732" as="geometry" />
+        </mxCell>
+        <mxCell id="G5_b" parent="G5" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Proposed&lt;br&gt;Sent for Execution&lt;br&gt;Applied&lt;br&gt;Declined" vertex="1">
+          <mxGeometry height="70" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="G6" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;HandoffStatus" vertex="1">
+          <mxGeometry height="78" width="230" x="923" y="732" as="geometry" />
+        </mxCell>
+        <mxCell id="G6_b" parent="G6" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Pending&lt;br&gt;Completed" vertex="1">
+          <mxGeometry height="40" width="230" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="nt" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="A RedistributionTask is created manually or from the hand-off of a Recommendation (planFromHandoff); one hand-off can create several tasks. Each source hub has at most one Active HubRedirect. SimulationRun is immutable (DB triggers block UPDATE/DELETE), and a run never changes operational data." vertex="1">
+          <mxGeometry height="190" width="300" x="58" y="736" as="geometry" />
+        </mxCell>
+        <mxCell id="d1" edge="1" parent="1" source="Hub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.12;entryDx=0;entryDy=0;" target="RT" value="from hub">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="335" y="85" />
+              <mxPoint x="335" y="278.7" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d1_m0" connectable="0" parent="d1" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d1_m1" connectable="0" parent="d1" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d2" edge="1" parent="1" source="Hub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.8;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" target="RT" value="to hub">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="355" y="94" />
+              <mxPoint x="355" y="306.8" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d2_m0" connectable="0" parent="d2" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d2_m1" connectable="0" parent="d2" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d3" edge="1" parent="1" source="Veh" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="RT" value="moves">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d3_m0" connectable="0" parent="d3" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d3_m1" connectable="0" parent="d3" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d4" edge="1" parent="1" source="Slot" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.12;entryDx=0;entryDy=0;" target="RT" value="from slot">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d4_m0" connectable="0" parent="d4" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d4_m1" connectable="0" parent="d4" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d5" edge="1" parent="1" source="Slot" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;" target="RT" value="to slot">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d5_m0" connectable="0" parent="d5" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d5_m1" connectable="0" parent="d5" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d6" edge="1" parent="1" source="Hub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0;" target="HR" value="from hub">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d6_m0" connectable="0" parent="d6" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d6_m1" connectable="0" parent="d6" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d7" edge="1" parent="1" source="Hub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;" target="HR" value="to hub">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d7_m0" connectable="0" parent="d7" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d7_m1" connectable="0" parent="d7" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d8" edge="1" parent="1" source="RT" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.6;exitDx=0;exitDy=0;entryX=0;entryY=0.4;entryDx=0;entryDy=0;" target="Hand" value="created from">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d8_m0" connectable="0" parent="d8" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d8_m1" connectable="0" parent="d8" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d9" edge="1" parent="1" source="Rec" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="Hand" value="handed off">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d9_m0" connectable="0" parent="d9" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint x="-2" y="-3" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d9_m1" connectable="0" parent="d9" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..1" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="1" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d10" edge="1" parent="1" source="Run" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="Rec" value="produces">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d10_m0" connectable="0" parent="d10" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d10_m1" connectable="0" parent="d10" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d11" edge="1" parent="1" source="User" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=0;entryDx=0;entryDy=0;entryPerimeter=0;" target="Run" value="runs">
+          <mxGeometry relative="1" as="geometry">
+            </mxGeometry>
+        </mxCell>
+        <mxCell id="d11_m0" connectable="0" parent="d11" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.8654" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d11_m1" connectable="0" parent="d11" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint x="-2" y="14" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d12" edge="1" parent="1" source="User" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.1;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.15;entryDx=0;entryDy=0;" target="Hand" value="creates">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d12_m0" connectable="0" parent="d12" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d12_m1" connectable="0" parent="d12" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d13" edge="1" parent="1" source="Hub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=1;entryY=0.1;entryDx=0;entryDy=0;" target="Run" value="baseline hub">
+          <mxGeometry relative="1" x="0.2878" as="geometry">
+            <Array as="points"><mxPoint x="145" y="52" /><mxPoint x="1440" y="52" /><mxPoint x="1440" y="552.1" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="d13_m0" connectable="0" parent="d13" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.846" as="geometry">
+            <mxPoint y="-12" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="d13_m1" connectable="0" parent="d13" style="edgeLabel;resizable=0;html=1;align=center;verticalAlign=middle;fontSize=11;labelBackgroundColor=default;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.88" as="geometry">
+            <mxPoint x="19" y="55" as="offset" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="cd5" name="5-ServiceLayer">
+    <mxGraphModel dx="2076" dy="1471" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2200" pageHeight="1400" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=22;fontStyle=1" value="Class Diagram - Service Layer (server/src/services, modular monolith)" vertex="1">
+          <mxGeometry height="30" width="1000" x="40" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="Rt" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="Routers (server/src/routes/*.js, 11 routers)&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;adminRoutes, authRoutes, chargingRoutes, clockRoutes, hubRoutes, incidentRoutes, notificationRoutes, parkingRoutes, redistributionRoutes, simulationRoutes, vehicleRoutes. Routers call the services directly; there is no Controller, Repository or ORM layer. SQLite is accessed through database/db.js.&lt;/font&gt;" vertex="1">
+          <mxGeometry height="130" width="513" x="40" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="Mw" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="middleware/requestContext.js&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;attachUser (header x-user-id), requireLogin, requireRoles, pick, asyncRoute&lt;/font&gt;" vertex="1">
+          <mxGeometry height="116" width="266" x="584" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="Veh" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;vehicleService" vertex="1">
+          <mxGeometry height="168" width="200" x="153" y="216.5" as="geometry" />
+        </mxCell>
+        <mxCell id="Veh_b" parent="Veh" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ listVehicles()&lt;br&gt;+ createPersonalVehicle()&lt;br&gt;+ listBookings()&lt;br&gt;+ createBooking()&lt;br&gt;+ pickupBooking()&lt;br&gt;+ returnBooking()&lt;br&gt;+ cancelBooking()&lt;br&gt;+ normalizeVnMotorcyclePlate()" vertex="1">
+          <mxGeometry height="130" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Hub" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;hubService" vertex="1">
+          <mxGeometry height="78" width="200" x="390" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="Hub_b" parent="Hub" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ listHubs()&lt;br&gt;+ getHubStatus()" vertex="1">
+          <mxGeometry height="40" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Inc" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;incidentService" vertex="1">
+          <mxGeometry height="138" width="200" x="628" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="Inc_b" parent="Inc" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ listIncidents()&lt;br&gt;+ incidentHistory()&lt;br&gt;+ reportIncident()&lt;br&gt;+ acknowledgeIncident()&lt;br&gt;+ resolveIncident()&lt;br&gt;+ attentionItems()" vertex="1">
+          <mxGeometry height="100" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Adm" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;adminService" vertex="1">
+          <mxGeometry height="213" width="200" x="864" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="Adm_b" parent="Adm" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ adminOverview()&lt;br&gt;+ updateHub()&lt;br&gt;+ addSlots()&lt;br&gt;+ removeSlot()&lt;br&gt;+ setSlotStatus()&lt;br&gt;+ addCharger()&lt;br&gt;+ updateCharger()&lt;br&gt;+ removeCharger()&lt;br&gt;+ addSharedVehicle()&lt;br&gt;+ addPersonalVehicle()&lt;br&gt;+ retireVehicle()" vertex="1">
+          <mxGeometry height="175" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Par" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;parkingService" vertex="1">
+          <mxGeometry height="138" width="200" x="1096" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="Par_b" parent="Par" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ listSlots()&lt;br&gt;+ listReservations()&lt;br&gt;+ createReservation()&lt;br&gt;+ arriveReservation()&lt;br&gt;+ completeReservation()&lt;br&gt;+ cancelReservation()" vertex="1">
+          <mxGeometry height="100" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="UAd" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;userAdminService" vertex="1">
+          <mxGeometry height="123" width="200" x="1317" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="UAd_b" parent="UAd" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ listUsers()&lt;br&gt;+ accessOverview()&lt;br&gt;+ createUser()&lt;br&gt;+ setUserStatus()&lt;br&gt;+ setUserRole()" vertex="1">
+          <mxGeometry height="85" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Chg" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;chargingService (Smart Charging Scheduler)" vertex="1">
+          <mxGeometry height="198" width="600" x="390" y="480" as="geometry" />
+        </mxCell>
+        <mxCell id="Chg_b" parent="Chg" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ enqueueSharedVehicle()&amp;nbsp;&amp;nbsp;+ chargeMinutesNeeded()&amp;nbsp;&amp;nbsp;+ previewPersonalCharging()&lt;br&gt;+ calculatePriority()&amp;nbsp;&amp;nbsp;+ compareRanked()&amp;nbsp;&amp;nbsp;+ rankQueue()&lt;br&gt;+ settleBookedChargingVehicles()&amp;nbsp;&amp;nbsp;+ runScheduler()&amp;nbsp;&amp;nbsp;+ createPersonalChargingRequest()&lt;br&gt;+ releaseHolding()&amp;nbsp;&amp;nbsp;+ holdingArea()&amp;nbsp;&amp;nbsp;+ listChargingData()&lt;br&gt;+ connectPersonalVehicle()&amp;nbsp;&amp;nbsp;+ completeCharging()&amp;nbsp;&amp;nbsp;+ startMoveRequest()&lt;br&gt;+ completeMoveRequest()&amp;nbsp;&amp;nbsp;+ stopAutoMove()&amp;nbsp;&amp;nbsp;+ resumeAutoMove()&lt;br&gt;+ cancelMoveRequest()&amp;nbsp;&amp;nbsp;+ updateNextRequiredUsage()&amp;nbsp;&amp;nbsp;+ runMaintenance()&lt;br&gt;+ runMoveRequestTimers()&amp;nbsp;&amp;nbsp;+ runChargingTimers()&amp;nbsp;&amp;nbsp;+ handleChargerFailure()&lt;br&gt;+ restoreCharger()&amp;nbsp;&amp;nbsp;+ recentSchedulerRuns()&amp;nbsp;&amp;nbsp;+ setSimulatedSensorFeed()&lt;br&gt;+ isSimulatedSensorFeedEnabled()" vertex="1">
+          <mxGeometry height="160" width="880" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Red" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;redistributionService" vertex="1">
+          <mxGeometry height="168" width="200" x="1176" y="397" as="geometry" />
+        </mxCell>
+        <mxCell id="Red_b" parent="Red" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ hubBalance()&lt;br&gt;+ listTasks()&lt;br&gt;+ redistributionOverview()&lt;br&gt;+ createTask()&lt;br&gt;+ startTask()&lt;br&gt;+ completeTask()&lt;br&gt;+ cancelTask()&lt;br&gt;+ planFromHandoff()" vertex="1">
+          <mxGeometry height="130" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="URd" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;userRedirectService" vertex="1">
+          <mxGeometry height="108" width="200" x="1466" y="416" as="geometry" />
+        </mxCell>
+        <mxCell id="URd_b" parent="URd" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ activeRedirects()&lt;br&gt;+ userRedirectOverview()&lt;br&gt;+ createUserRedirect()&lt;br&gt;+ endUserRedirect()" vertex="1">
+          <mxGeometry height="70" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Sim" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;simulationService" vertex="1">
+          <mxGeometry height="183" width="200" x="1427" y="599" as="geometry" />
+        </mxCell>
+        <mxCell id="Sim_b" parent="Sim" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ runSimulation()&lt;br&gt;+ getHubBaselineContext()&lt;br&gt;+ listSimulationRuns()&lt;br&gt;+ getSimulationRun()&lt;br&gt;+ compareSimulationRuns()&lt;br&gt;+ applyRecommendation()&lt;br&gt;+ declineRecommendation()&lt;br&gt;+ listHandoffs()&lt;br&gt;+ completeHandoff()" vertex="1">
+          <mxGeometry height="145" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Aut" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;authService" vertex="1">
+          <mxGeometry height="78" width="200" x="153" y="469" as="geometry" />
+        </mxCell>
+        <mxCell id="Aut_b" parent="Aut" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ ensureDemoAccounts()&lt;br&gt;+ demoLogin()" vertex="1">
+          <mxGeometry height="40" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Dem" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;demoResetService" vertex="1">
+          <mxGeometry height="63" width="200" x="153" y="629" as="geometry" />
+        </mxCell>
+        <mxCell id="Dem_b" parent="Dem" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ resetDemoData()" vertex="1">
+          <mxGeometry height="25" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Set" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;settingsService" vertex="1">
+          <mxGeometry height="123" width="200" x="153" y="789" as="geometry" />
+        </mxCell>
+        <mxCell id="Set_b" parent="Set" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ loadSavedSettings()&lt;br&gt;+ getSettings()&lt;br&gt;+ saveSettings()&lt;br&gt;+ resetSettings()&lt;br&gt;+ currentConfig()" vertex="1">
+          <mxGeometry height="85" width="200" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Tmr" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;timerService" vertex="1">
+          <mxGeometry height="93" width="200" x="390" y="782" as="geometry" />
+        </mxCell>
+        <mxCell id="Tmr_b" parent="Tmr" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ runTimers()&lt;br&gt;+ runCycle()&lt;br&gt;+ maintenanceStatus()" vertex="1">
+          <mxGeometry height="55" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Not" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;notificationService" vertex="1">
+          <mxGeometry height="108" width="200" x="856" y="772" as="geometry" />
+        </mxCell>
+        <mxCell id="Not_b" parent="Not" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ notify()&lt;br&gt;+ notifyOperators()&lt;br&gt;+ listNotifications()&lt;br&gt;+ markNotificationsRead()" vertex="1">
+          <mxGeometry height="70" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Bat" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;batteryModel" vertex="1">
+          <mxGeometry height="123" width="200" x="1186" y="715" as="geometry" />
+        </mxCell>
+        <mxCell id="Bat_b" parent="Bat" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ capacityKwh()&lt;br&gt;+ tripConsumptionKw()&lt;br&gt;+ chargedBattery()&lt;br&gt;+ minutesToReach()&lt;br&gt;+ tripBattery()" vertex="1">
+          <mxGeometry height="85" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="Com" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;commonService" vertex="1">
+          <mxGeometry height="183" width="200" x="730" y="953" as="geometry" />
+        </mxCell>
+        <mxCell id="Com_b" parent="Com" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ requireRole()&lt;br&gt;+ requireValue()&lt;br&gt;+ parseJson()&lt;br&gt;+ isStudentSuspended()&lt;br&gt;+ addViolation()&lt;br&gt;+ getViolationSummary()&lt;br&gt;+ inHubOperatingHours()&lt;br&gt;+ overlap()&lt;br&gt;+ auditChange()" vertex="1">
+          <mxGeometry height="145" width="290" y="38" as="geometry" />
+        </mxCell>
+        <mxCell id="nt" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="Every service except batteryModel uses commonService (role checks, audit log, violation points). notificationService is also called by vehicleService, incidentService, redistributionService and userRedirectService (arrows omitted). Only dependencies that exist as imports in the code are drawn. Known weakness: Hub &amp; Resource and Smart Charging depend on each other (hubService imports rankQueue)." vertex="1">
+          <mxGeometry height="127" width="477" x="999" y="991" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" edge="1" parent="1" source="Veh" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=1;exitY=0.85;exitDx=0;exitDy=0;entryX=0;entryY=0.1;entryDx=0;entryDy=0;" target="Chg" value="enqueueSharedVehicle,&lt;br&gt;settleBookedChargingVehicles">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="372" y="359.3" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="s2" edge="1" parent="1" source="Hub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.1;entryY=0;entryDx=0;entryDy=0;" target="Chg" value="rankQueue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" edge="1" parent="1" source="Inc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.4;entryY=0;entryDx=0;entryDy=0;" target="Chg" value="enqueueSharedVehicle, runScheduler,&lt;br&gt;handleChargerFailure, restoreCharger">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s4" edge="1" parent="1" source="Adm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.9;entryY=0;entryDx=0;entryDy=0;" target="Chg" value="enqueueSharedVehicle, runScheduler,&lt;br&gt;handleChargerFailure, restoreCharger">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s5" edge="1" parent="1" source="Red" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=0;exitY=0.2;exitDx=0;exitDy=0;entryX=1;entryY=0.2;entryDx=0;entryDy=0;" target="Chg" value="enqueueSharedVehicle,&lt;br&gt;runScheduler">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s6" edge="1" parent="1" source="Sim" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=0;exitY=0.2;exitDx=0;exitDy=0;entryX=1;entryY=0.7;entryDx=0;entryDy=0;" target="Chg" value="calculatePriority, compareRanked,&lt;br&gt;chargeMinutesNeeded">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s7" edge="1" parent="1" source="Red" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="Sim" value="completeHandoff">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s8" edge="1" parent="1" source="URd" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=0;exitY=0.3;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;" target="Red" value="hubBalance">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s9" edge="1" parent="1" source="Dem" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="Aut" value="ensureDemoAccounts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s10" edge="1" parent="1" source="Tmr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.15;entryY=1;entryDx=0;entryDy=0;" target="Chg" value="runChargingTimers,&lt;br&gt;runMaintenance">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s11" edge="1" parent="1" source="Chg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="Not" value="notify, notifyOperators">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="690" y="740" /><mxPoint x="956" y="740" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="s12" edge="1" parent="1" source="Tmr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="Not" value="notify, notifyOperators">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s13" edge="1" parent="1" source="Chg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=0.85;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="Bat" value="chargedBattery, minutesToReach">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="900" y="700" /><mxPoint x="1286" y="700" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="s14" edge="1" parent="1" source="Tmr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="Bat" value="tripBattery">
+          <mxGeometry relative="1" x="-0.3886" as="geometry">
+            <Array as="points">
+              <mxPoint x="490" y="920.1" />
+              <mxPoint x="1286" y="920.1" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

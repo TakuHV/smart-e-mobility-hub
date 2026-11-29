@@ -1,0 +1,254 @@
+<mxfile host="Electron" pages="2">
+  <diagram id="dv1" name="1-LocalDemo">
+    <mxGraphModel dx="1200" dy="800" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" value="Deployment View - Local demo (npm run dev on one machine)" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=22;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="1100" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="pc" value="&amp;laquo;device&amp;raquo;&lt;br&gt;&lt;b&gt;User device (laptop or desktop)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;Student, Operator, Simulation Operator or Admin&lt;/font&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=12;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=13;fillColor=#F3F3F3;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="300" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="br" value="&amp;laquo;execution environment&amp;raquo;&lt;br&gt;&lt;b&gt;Web browser (Chrome / Edge)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;fontSize=12;fillColor=#FFFFFF;strokeColor=#666666;" vertex="1" parent="pc">
+          <mxGeometry x="15" y="75" width="260" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="a_spa" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;React SPA (bundle from Vite)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;student mobile view (PhoneFrame) and staff views;&lt;br&gt;calls the API with JSON and the x-user-id header;&lt;br&gt;signed-in user kept in localStorage&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="br">
+          <mxGeometry x="12" y="55" width="235" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="a_spa_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_spa">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="host" value="&amp;laquo;device&amp;raquo;&lt;br&gt;&lt;b&gt;Host machine (Windows / macOS / Linux)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;Node.js &amp;ge; 22.13, npm 10; one shared instance for all demo users&lt;/font&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=12;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=13;fillColor=#F3F3F3;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="480" y="60" width="960" height="580" as="geometry" />
+        </mxCell>
+        <mxCell id="vite" value="&amp;laquo;execution environment&amp;raquo;&lt;br&gt;&lt;b&gt;Node.js 22 process: Vite 5 dev server&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;port 5173 &amp;middot; started by &lt;i&gt;npm run dev&lt;/i&gt; (concurrently)&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;fontSize=12;fillColor=#E1F0FF;strokeColor=#666666;" vertex="1" parent="host">
+          <mxGeometry x="20" y="70" width="400" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="a_client" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;client/ (React 18 SPA source)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;App.jsx, pages/, student/, components/, api.js, clock.js&lt;br&gt;compiled and served to the browser on request&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="vite">
+          <mxGeometry x="15" y="60" width="370" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="a_client_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_client">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a_vcfg" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;client/vite.config.js&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;proxy /api &amp;rarr; http://localhost:4000, used when&lt;br&gt;VITE_API_URL=/api (Codespaces); allowedHosts .app.github.dev&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="vite">
+          <mxGeometry x="15" y="145" width="370" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="a_vcfg_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_vcfg">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="api" value="&amp;laquo;execution environment&amp;raquo;&lt;br&gt;&lt;b&gt;Node.js 22 process: Express 4 API server&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;port 4000 (PORT env) &amp;middot; ESM &amp;middot; CORS open unless CLIENT_ORIGIN is set&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;fontSize=12;fillColor=#E8F5E9;strokeColor=#666666;" vertex="1" parent="host">
+          <mxGeometry x="460" y="70" width="470" height="330" as="geometry" />
+        </mxCell>
+        <mxCell id="a_app" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;server/src/app.js&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;routes/ (11 routers), middleware/requestContext.js,&lt;br&gt;services/ (17 modules), config.js, clock.js&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="api">
+          <mxGeometry x="15" y="60" width="440" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="a_app_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_app">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a_cycle" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;background cycle (in app.js)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;setInterval every 250 ms: move-request timers;&lt;br&gt;runCycle() every refreshIntervalSeconds of demo time&lt;br&gt;(timers, expiry, simulated sensor feed, Charging Scheduler)&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="api">
+          <mxGeometry x="15" y="140" width="440" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="a_cycle_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_cycle">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a_dbjs" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;server/src/database/db.js + schema.sql + seed.js&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;node:sqlite DatabaseSync, WAL journal, foreign keys ON;&lt;br&gt;creates the 19 tables and loads demo data on first start&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="api">
+          <mxGeometry x="15" y="235" width="440" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="a_dbjs_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_dbjs">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fs" value="&amp;laquo;file system&amp;raquo;&lt;br&gt;&lt;b&gt;data/ folder&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;fontSize=12;fillColor=#FFF8E1;strokeColor=#666666;" vertex="1" parent="host">
+          <mxGeometry x="20" y="360" width="400" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="a_db" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;smart_e_mobility.sqlite (+ -wal, -shm)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;all operational data, audit log, simulation runs&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="fs">
+          <mxGeometry x="15" y="55" width="370" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="a_db_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_db">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a_cfg" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;configuration.json&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;business rule values; Admin changes are stored in&lt;br&gt;the app_settings table and applied on top&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="fs">
+          <mxGeometry x="15" y="120" width="370" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="a_cfg_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_cfg">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sso" value="&amp;laquo;external system&amp;raquo;&lt;br&gt;&lt;b&gt;University SSO&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;not in MVP: replaced by demo login&lt;br&gt;(POST /api/auth/demo-login)&lt;/font&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;size=10;dashed=1;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#666666;fontSize=12;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="420" width="300" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="iot" value="&amp;laquo;external system&amp;raquo;&lt;br&gt;&lt;b&gt;IoT sensors / charger controllers&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;not in MVP: replaced by the simulated&lt;br&gt;status feed inside the API process&lt;/font&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;size=10;dashed=1;fillColor=#F5F5F5;strokeColor=#999999;fontColor=#666666;fontSize=12;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="545" width="300" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="nt" value="Notes&lt;br&gt;&amp;bull; &lt;i&gt;npm run dev&lt;/i&gt; starts both Node.js processes with &lt;i&gt;concurrently&lt;/i&gt;. The API process also runs the background cycle, so there is no separate worker or message broker.&lt;br&gt;&amp;bull; The database is an embedded SQLite file opened by the API process; no database server is installed.&lt;br&gt;&amp;bull; The browser loads the app from port 5173 and calls the API on port 4000 directly (default API address in client/src/api.js; client/.env.example sets the same value). http://localhost:4000/api/health checks the API and the database.&lt;br&gt;&amp;bull; Production-style alternative: &lt;i&gt;npm run build&lt;/i&gt; then &lt;i&gt;vite preview&lt;/i&gt;; the built client calls the API address given by VITE_API_URL. The MVP has no HTTPS, password or multi-server setup." style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="480" y="700" width="960" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="&amp;laquo;HTTP&amp;raquo;&lt;br&gt;:5173" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=2;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="br" target="vite">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&amp;laquo;HTTP&amp;raquo; :4000 /api/* (JSON, header x-user-id)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=2;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.85;exitDx=0;exitDy=0;entryX=0.85;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="br" target="api">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="410" y="285.2" />
+              <mxPoint x="410" y="670" />
+              <mxPoint x="1339.5" y="670" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c3" value="&amp;laquo;in-process SQL&amp;raquo;&lt;br&gt;node:sqlite" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;dashed=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="a_dbjs" target="a_db">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="920" y="402.5" />
+              <mxPoint x="920" y="502.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c4" value="read and validated at start (config.js)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;dashed=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="api" target="a_cfg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="dv2" name="2-GitHubCodespaces">
+    <mxGraphModel dx="1200" dy="800" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t" value="Deployment View - GitHub Codespaces (demo without local install)" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=22;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="1100" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="pc" value="&amp;laquo;device&amp;raquo;&lt;br&gt;&lt;b&gt;User device&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;any desktop or phone browser&lt;/font&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=12;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=13;fillColor=#F3F3F3;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="300" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="br" value="&amp;laquo;execution environment&amp;raquo;&lt;br&gt;&lt;b&gt;Web browser&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;fontSize=12;fillColor=#FFFFFF;strokeColor=#666666;" vertex="1" parent="pc">
+          <mxGeometry x="15" y="75" width="260" height="135" as="geometry" />
+        </mxCell>
+        <mxCell id="a_spa" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;React SPA&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;loaded from the forwarded port 5173&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="br">
+          <mxGeometry x="12" y="55" width="235" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="a_spa_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_spa">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="gh" value="&amp;laquo;device&amp;raquo;&lt;br&gt;&lt;b&gt;GitHub Codespaces cloud VM&lt;/b&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;size=12;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=13;fillColor=#EDEDED;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="410" y="60" width="1010" height="700" as="geometry" />
+        </mxCell>
+        <mxCell id="host" value="&amp;laquo;execution environment&amp;raquo;&lt;br&gt;&lt;b&gt;Dev container: mcr.microsoft.com/devcontainers/javascript-node:22&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;.devcontainer/devcontainer.json &amp;middot; postCreateCommand: npm install &amp;middot; postAttachCommand: npm run dev &amp;middot; VITE_API_URL=/api&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;fontSize=12;fillColor=#F7F7F7;strokeColor=#666666;" vertex="1" parent="gh">
+          <mxGeometry x="20" y="65" width="970" height="615" as="geometry" />
+        </mxCell>
+        <mxCell id="vite" value="&amp;laquo;execution environment&amp;raquo;&lt;br&gt;&lt;b&gt;Node.js 22 process: Vite 5 dev server&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;port 5173 &amp;middot; started by &lt;i&gt;npm run dev&lt;/i&gt; (concurrently)&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;fontSize=12;fillColor=#E1F0FF;strokeColor=#666666;" vertex="1" parent="host">
+          <mxGeometry x="20" y="80" width="400" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="a_client" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;client/ (React 18 SPA source)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;App.jsx, pages/, student/, components/, api.js, clock.js&lt;br&gt;compiled and served to the browser on request&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="vite">
+          <mxGeometry x="15" y="60" width="370" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="a_client_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_client">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a_vcfg" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;client/vite.config.js&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;proxy /api &amp;rarr; http://localhost:4000, used when&lt;br&gt;VITE_API_URL=/api (Codespaces); allowedHosts .app.github.dev&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="vite">
+          <mxGeometry x="15" y="145" width="370" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="a_vcfg_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_vcfg">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="api" value="&amp;laquo;execution environment&amp;raquo;&lt;br&gt;&lt;b&gt;Node.js 22 process: Express 4 API server&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;port 4000 (PORT env) &amp;middot; ESM &amp;middot; CORS open unless CLIENT_ORIGIN is set&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;fontSize=12;fillColor=#E8F5E9;strokeColor=#666666;" vertex="1" parent="host">
+          <mxGeometry x="460" y="80" width="470" height="330" as="geometry" />
+        </mxCell>
+        <mxCell id="a_app" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;server/src/app.js&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;routes/ (11 routers), middleware/requestContext.js,&lt;br&gt;services/ (17 modules), config.js, clock.js&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="api">
+          <mxGeometry x="15" y="60" width="440" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="a_app_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_app">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a_cycle" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;background cycle (in app.js)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;setInterval every 250 ms: move-request timers;&lt;br&gt;runCycle() every refreshIntervalSeconds of demo time&lt;br&gt;(timers, expiry, simulated sensor feed, Charging Scheduler)&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="api">
+          <mxGeometry x="15" y="140" width="440" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="a_cycle_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_cycle">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a_dbjs" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;server/src/database/db.js + schema.sql + seed.js&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;node:sqlite DatabaseSync, WAL journal, foreign keys ON;&lt;br&gt;creates the 19 tables and loads demo data on first start&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="api">
+          <mxGeometry x="15" y="235" width="440" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="a_dbjs_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_dbjs">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fs" value="&amp;laquo;file system&amp;raquo;&lt;br&gt;&lt;b&gt;data/ folder&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;fontSize=12;fillColor=#FFF8E1;strokeColor=#666666;" vertex="1" parent="host">
+          <mxGeometry x="20" y="370" width="400" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="a_db" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;smart_e_mobility.sqlite (+ -wal, -shm)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;all operational data, audit log, simulation runs&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="fs">
+          <mxGeometry x="15" y="55" width="370" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="a_db_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_db">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a_cfg" value="&amp;laquo;artifact&amp;raquo; &lt;b&gt;configuration.json&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;business rule values; Admin changes are stored in&lt;br&gt;the app_settings table and applied on top&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;fontSize=11;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="fs">
+          <mxGeometry x="15" y="120" width="370" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="a_cfg_i" value="" style="shape=note;size=5;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="a_cfg">
+          <mxGeometry relative="1" x="1" width="12" height="15" as="geometry">
+            <mxPoint x="-18" y="5" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fwd" value="&amp;laquo;component&amp;raquo;&lt;br&gt;&lt;b&gt;Codespaces port forwarding&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;5173 &amp;rarr; https://&amp;lt;name&amp;gt;-5173.app.github.dev (opens browser)&lt;br&gt;4000 &amp;rarr; forwarded silently (API, health check)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=11;align=left;verticalAlign=top;spacingLeft=8;spacingTop=2;" vertex="1" parent="1">
+          <mxGeometry x="40" y="360" width="300" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="nt" value="The Codespace runs the same two Node.js processes and the same SQLite file as the local demo. The data/ folder lives in the Codespace, so each Codespace has its own demo data. vite.config.js allows the *.app.github.dev host so the forwarded address is accepted." style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="800" width="1380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="&amp;laquo;HTTPS&amp;raquo;" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=2;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="br" target="fwd">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c1b" value="&amp;laquo;HTTP&amp;raquo; :5173" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=2;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="fwd" target="vite">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="400" y="415" />
+              <mxPoint x="400" y="330" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c2" value="&amp;laquo;HTTP&amp;raquo;&lt;br&gt;:4000" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=2;fontSize=11;labelBackgroundColor=default;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.473;entryDx=0;entryDy=0;" edge="1" parent="1" source="a_vcfg" target="api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="&amp;laquo;in-process SQL&amp;raquo;&lt;br&gt;node:sqlite" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;dashed=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="a_dbjs" target="a_db">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="870" y="477.5" />
+              <mxPoint x="870" y="577.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c4" value="read and validated at start (config.js)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endFill=0;dashed=1;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="api" target="a_cfg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
