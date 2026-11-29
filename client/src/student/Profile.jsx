@@ -23,10 +23,10 @@ export default function Profile({ user, onLogout, bigText, setBigText, onSwitchR
       <b>Violation points</b>
       <div className="points-row"><span className={`points-number ${points.activePoints >= points.threshold ? 'bad' : points.activePoints > 0 ? 'some' : ''}`}>{points.activePoints}</span><span>of {points.threshold} allowed</span></div>
       {points.isSuspended
-        ? <div className="stu-error">You have reached {points.threshold} points. You cannot create new charging requests until points expire.</div>
+        ? <div className="stu-error">You have reached {points.threshold} points. You cannot book a vehicle, reserve parking or create a charging request until {points.suspendedUntilText}.</div>
         : points.activePoints === 0
           ? <p>No violations. Thank you for using the Hubs well.</p>
-          : <p>At {points.threshold} points you cannot create new charging requests. Each point expires after 14 days.</p>}
+          : <p>At {points.threshold} points you cannot book a vehicle, reserve parking or create a charging request. Each point expires after 14 days.</p>}
       {points.violations.map(v => <div className="violation-item" key={v.id}>
         <b>+{v.points} · {v.reason}</b>
         <small>{new Date(v.recorded_at).toLocaleString('en-GB')} · expires {new Date(v.expires_at).toLocaleDateString('en-GB')}</small>

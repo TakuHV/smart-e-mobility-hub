@@ -68,7 +68,7 @@ export function createBooking({ user, vehicleId, destinationHubId = null, pickup
   requireValue(user?.role === 'Student', 403, 'Only students can book shared vehicles.');
   const restriction = getViolationSummary(user.id);
   requireValue(!restriction.suspended, 403,
-    `Your account is suspended from creating new bookings until ${restriction.suspendedUntil} (BR-59).`);
+    `Your account is suspended from creating new bookings until ${restriction.suspendedUntilText} (BR-59).`);
   const bookingId = makeId('booking');
 
   transaction(() => {

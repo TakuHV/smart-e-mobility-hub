@@ -90,7 +90,7 @@ export default function Charging({ user }) {
     </div>}
     <div className="charging-layout">
       <section className="card-surface padded request-panel">
-        <div className="section-mini-head"><div><span className="eyebrow">UC-009</span><h3>{isStudent ? 'Register personal charging demand' : 'Charging controls'}</h3></div><span className="mini-icon">ϟ</span></div>
+        <div className="section-mini-head"><div><span className="eyebrow">UC-009</span><h3>{isStudent ? 'Register personal charging demand' : 'Charging controls'}</h3></div><span className="mini-icon" aria-hidden="true">⚡</span></div>
         {isStudent ? <form className="form-stack" onSubmit={register}>
           <label>Personal vehicle<select value={vehicleId} onChange={e => { setVehicleId(e.target.value); const next = vehicles.find(v => v.id === e.target.value); if (next?.hub_id) setHubId(next.hub_id); }} required><option value="">Choose vehicle</option>{vehicles.map(v => <option value={v.id} key={v.id}>{v.plate} · {v.connector_type} · {v.status}</option>)}</select></label>
           <label>Mobility Hub<select value={hubId} onChange={e => setHubId(e.target.value)}>{hubs.map(h => <option value={h.id} key={h.id}>{h.name}</option>)}</select></label>
@@ -102,7 +102,7 @@ export default function Charging({ user }) {
           <p className="muted-text">Run the Charging Scheduler on demand, move vehicles and adjust the Next Required Usage Time of shared vehicles. Personal charging requests are registered by students.</p>
           {isOperator && <button className="button primary full" onClick={runScheduler}>▶ Run scheduler now</button>}
         </div>}
-        <div className="rule-callout"><strong>Scheduler criteria</strong><span>Battery Level · Next Required Usage Time · Waiting Duration · Hub Power Limit</span><small>Class H (very low battery or needed soon) is served before class L. The weights are proposed values from the Technical Design Document and have not been approved by the group.</small></div>
+        <div className="rule-callout"><strong>Scheduler criteria</strong><span>Battery need · Slack before the Next Required Usage Time · Waiting time</span><small>Class H (battery below 10% or no slack left) is served first, then class L by score. Class X (cannot be ready in time any more) goes last. The weights are the values approved by the group. The Hub Power Limit is not a ranking criterion: it only caps how many chargers run at the same time.</small></div>
       </section>
       <section className="card-surface padded queue-panel">
         <div className="section-mini-head"><div><span className="eyebrow">UC-021 / UC-022</span><h3>Charging queue & assignments</h3></div>{isOperator && <button className="button small secondary" onClick={runScheduler}>▶ Run scheduler</button>}</div>

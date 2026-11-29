@@ -1,6 +1,6 @@
 import { db, transaction, makeId, nowIso } from '../database/db.js';
 import { config } from '../config.js';
-import { HttpError, requireValue, isStudentSuspended, auditChange, addViolation, inHubOperatingHours } from './commonService.js';
+import { HttpError, requireValue, getViolationSummary, auditChange, addViolation, inHubOperatingHours } from './commonService.js';
 import { now as clockNow } from '../clock.js';
 import { notify, notifyOperators } from './notificationService.js';
 import { chargedBattery, minutesToReach } from './batteryModel.js';
@@ -425,7 +425,9 @@ export function runScheduler(hubId = null, responsibleUser = 'system') {
 
 export function createPersonalChargingRequest({ user, vehicleId, hubId, batteryLevel, nextRequiredUsageAt, startInMinutes = 0 }) {
   requireValue(user?.role === 'Student', 403, 'Only students can register a personal charging request.');
-  requireValue(!isStudentSuspended(user.id), 403, 'Your account is suspended from creating charging requests.');
+  const restriction = getViolationSummary(user.id);
+  requireValue(!restriction.suspended, 403,
+    `Your account is suspended from creating charging requests until ${restriction.suspendedUntilText} (BR-59).`);
   const vehicle = db.prepare(`SELECT * FROM vehicles WHERE id=? AND kind='personal' AND owner_id=?`).get(vehicleId, user.id);
   requireValue(vehicle, 404, 'Choose one of your registered personal vehicles.');
   const hub = db.prepare('SELECT * FROM hubs WHERE id=?').get(hubId);

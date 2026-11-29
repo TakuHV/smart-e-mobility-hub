@@ -14,7 +14,8 @@ export function requireValue(condition, status, message) {
 }
 
 // Violation points (UC-019 / BR-52): 1 point for an unused booking, reservation or charger assignment, and for an overstay.
-// Points expire after 14 days; 5 active points suspend the student from new charging requests. Set to false to stop recording.
+// Points expire after 14 days; 5 active points suspend the student from new bookings, parking reservations and charging
+// requests (BR-59) until enough points expire. Set to false to stop recording.
 const RECORD_VIOLATIONS = true;
 
 export function addViolation(userId, points, reason, sourceType, sourceId) {
@@ -37,13 +38,15 @@ export function isStudentSuspended(userId) {
 // What a student sees in the profile: active points (not expired, not dismissed), the 5-point limit and each violation.
 export function getViolationSummary(userId) {
   if (!userId) {
-    return { total: 0, activePoints: 0, totalPoints: 0, threshold: 5, isSuspended: false, suspended: false, activeCount: 0, violations: [] };
+    return { total: 0, activePoints: 0, totalPoints: 0, threshold: 5, isSuspended: false, suspended: false,
+      suspendedUntil: null, suspendedUntilText: null, activeCount: 0, violations: [] };
   }
   const violations = db.prepare(`SELECT * FROM violations
     WHERE user_id=? AND status IN ('Recorded','Upheld') AND expires_at > ?
     ORDER BY recorded_at DESC`).all(userId, nowIso());
   const total = violations.reduce((sum, item) => sum + (item.points || 0), 0);
   const isSuspended = total >= 5;
+  const suspendedUntil = isSuspended ? suspensionEnd(violations, total) : null;
   return {
     total,
     activePoints: total,
@@ -51,9 +54,28 @@ export function getViolationSummary(userId) {
     threshold: 5,
     isSuspended,
     suspended: isSuspended,
+    suspendedUntil,
+    suspendedUntilText: suspendedUntil ? formatVnDateTime(suspendedUntil) : null,
     activeCount: violations.length,
     violations
   };
+}
+
+// BR-59: the suspension ends when the active points drop below the limit. Points are removed in the order they expire;
+// the expiry time of the point that brings the total under the limit is the end of the suspension.
+function suspensionEnd(violations, total, threshold = 5) {
+  let remaining = total;
+  for (const v of [...violations].sort((a, b) => a.expires_at.localeCompare(b.expires_at))) {
+    remaining -= v.points || 0;
+    if (remaining < threshold) return v.expires_at;
+  }
+  return null;
+}
+
+// Date and time in Vietnam time for messages shown to students, for example "13/12/2026, 14:50".
+export function formatVnDateTime(iso) {
+  return new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit',
+    year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 export function inHubOperatingHours(hub, start, end = start) {

@@ -18,7 +18,7 @@ import { userRedirectOverview, createUserRedirect, endUserRedirect, activeRedire
 import { resetDemoData } from '../src/services/demoResetService.js';
 import { demoLogin, ensureDemoAccounts } from '../src/services/authService.js';
 import { reportIncident, acknowledgeIncident, resolveIncident, attentionItems } from '../src/services/incidentService.js';
-import { getViolationSummary } from '../src/services/commonService.js';
+import { getViolationSummary, addViolation } from '../src/services/commonService.js';
 
 const fail = (fn, status) => assert.throws(fn, error => error.status === status, `expected HTTP ${status}`);
 
@@ -979,4 +979,28 @@ test('Demo data: chargers and Hub Power Limits come from the configuration and c
   jump(50); runTimers();                         // 50% -> 100% takes about 105 minutes in total
   assert.equal(row('SELECT status FROM charging_requests WHERE id=?', request.id).status, 'Completed');
   assert.ok(notificationKinds(student.id).includes('charging_pickup_notice'));
+});
+
+test('BR-59: 5 active points suspend new bookings, parking and charging until enough points expire', () => {
+  const student = addUser('Student');
+  for (let i = 0; i < 5; i += 1) {
+    addViolation(student.id, 1, 'test violation', 'Test', `test-${i}`);
+    jump(60); // one hour apart, so each point expires at a different time
+  }
+  const summary = getViolationSummary(student.id);
+  assert.equal(summary.isSuspended, true);
+  const first = row(`SELECT expires_at FROM violations WHERE user_id=? ORDER BY expires_at LIMIT 1`, student.id).expires_at;
+  assert.equal(summary.suspendedUntil, first); // the first point to expire brings the total back to 4
+  assert.ok(summary.suspendedUntilText && !summary.suspendedUntilText.includes('undefined'));
+  assert.throws(() => createBooking({ user: student, vehicleId: 'none' }),
+    error => error.status === 403 && error.message.includes(summary.suspendedUntilText));
+  assert.throws(() => createReservation({ user: student, vehicleId: 'none', hubId: 'none', slotId: 'none',
+    startAt: new Date(clockNow() + 3600000).toISOString(), endAt: new Date(clockNow() + 7200000).toISOString() }),
+    error => error.status === 403 && error.message.includes(summary.suspendedUntilText));
+  assert.throws(() => createPersonalChargingRequest({ user: student, vehicleId: 'none', hubId: 'none', batteryLevel: 50,
+    nextRequiredUsageAt: new Date(clockNow() + 4 * 3600000).toISOString() }),
+    error => error.status === 403 && error.message.includes(summary.suspendedUntilText));
+  // Just after the first point expires (the demo clock jumps at most one day at a time).
+  for (let left = 14 * 24 * 60 - 5 * 60 + 1; left > 0; left -= 24 * 60) jump(Math.min(left, 24 * 60));
+  assert.equal(getViolationSummary(student.id).isSuspended, false);
 });

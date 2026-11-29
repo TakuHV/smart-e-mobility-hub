@@ -62,7 +62,7 @@ export function createReservation({ user, vehicleId, hubId, slotId, startAt, end
   requireValue(user?.role === 'Student', 403, 'Only students can create personal parking reservations.');
   const restriction = getViolationSummary(user.id);
   requireValue(!restriction.suspended, 403,
-    `Your account is suspended from creating new reservations until ${restriction.suspendedUntil} (BR-59).`);
+    `Your account is suspended from creating new reservations until ${restriction.suspendedUntilText} (BR-59).`);
   const { start, end } = parsePeriod(startAt, endAt);
   requireValue(start.getTime() > clockNow() - 60_000, 400, 'The parking start time must be in the future.');
   requireValue(end.getTime() - start.getTime() <= config.parking.maxStayHours * 3600000, 400,
