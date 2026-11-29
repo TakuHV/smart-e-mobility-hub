@@ -441,6 +441,7 @@ tr.same td:first-child { color: var(--muted); }
 .sim-kpi.better .sim-kpi-now i { color: var(--green); }
 .sim-kpi.worse .sim-kpi-now i { color: var(--red); }
 .sim-occupancy { margin: 4px 0 14px; }
+.sim-bar-title { font-size: 12px; font-weight: 600; color: var(--text-2); margin-top: 6px; }
 .sim-occupancy-track { position: relative; height: 12px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
 .sim-occupancy-fill, .sim-occupancy-now { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 999px; }
 .sim-occupancy-fill.normal { background: #7fc8b9; }

@@ -8,6 +8,7 @@ import { createReservation, cancelReservation } from '../src/services/parkingSer
 import { createPersonalChargingRequest, connectPersonalVehicle, completeCharging,
   runScheduler, startMoveRequest, completeMoveRequest, enqueueSharedVehicle } from '../src/services/chargingService.js';
 import { runSimulation, compareSimulationRuns, applyRecommendation, completeHandoff, getHubBaselineContext } from '../src/services/simulationService.js';
+import { planFromHandoff } from '../src/services/redistributionService.js';
 
 seedDatabase();
 const addUser = (role) => {
@@ -265,4 +266,81 @@ test('Shared vehicle Move Vehicle Request cycle: TO_CHARGER and FROM_CHARGER kee
     'The shared vehicle occupies its held Shared slot again after removal (BR-39 / BR-46).');
   assert.notEqual(db.prepare('SELECT status FROM chargers WHERE id=?').get(chargerId).status, 'Awaiting Removal'); // released; an idle shared vehicle may take it at once
   assert.equal(db.prepare('SELECT status FROM vehicles WHERE id=?').get(vehicleId).status, 'Available');
+});
+
+const liveVehicles=()=>db.prepare('SELECT id,status,hub_id,battery_level FROM vehicles ORDER BY id').all();
+
+test('UC-023 Arrival surge (merged): personal arrivals and shared returns in one run; the old scenario names still work', () => {
+  const sim=addUser('Simulation Operator');
+  const before=liveVehicles();
+  const ctx=getHubBaselineContext('hub-central');
+  const run=runSimulation({user:sim,hubId:'hub-central',scenarioType:'arrival_surge',
+    personalArrivals:ctx.slots.Personal.free+2,sharedReturns:ctx.slots.Shared.free+1});
+  assert.equal(run.scenario_type,'arrival_surge');
+  assert.equal(run.results.unservedPersonalVehicles,2);
+  assert.equal(run.results.unservedSharedVehicles,1,'a returned vehicle without a free Shared slot cannot be returned');
+  assert.equal(run.results.unservedVehicles,3);
+  assert.equal(run.results.projectedAvailableSharedVehicles,ctx.availableSharedVehicles+ctx.slots.Shared.free,'only returns that found a slot count');
+  assert.equal(run.results.sharedReserveBroken,true,'no Shared slot stays free for returns (BR-40)');
+  assert.deepEqual(run.recommendations.map(r=>r.type).sort(),['REDIRECT_USERS','REDISTRIBUTE_VEHICLES']);
+  assert.equal(run.recommendations.find(r=>r.type==='REDIRECT_USERS').payload.slotType,'Personal');
+
+  const light=runSimulation({user:sim,hubId:'hub-central',scenarioType:'arrival_surge',personalArrivals:1});
+  assert.equal(light.results.sharedReturns,0);
+  assert.equal(light.results.affectedSlotType,'Personal');
+
+  // The two old situations are accepted and stored as Arrival surge.
+  const oldShared=runSimulation({user:sim,hubId:'hub-central',scenarioType:'vehicle_imbalance',demandDelta:2});
+  assert.equal(oldShared.scenario_type,'arrival_surge');
+  assert.equal(oldShared.parameters.sharedReturns,2);
+  assert.equal(oldShared.parameters.personalArrivals,0);
+  const oldPersonal=runSimulation({user:sim,hubId:'hub-central',scenarioType:'parking_surge',demandDelta:3,slotType:'Personal'});
+  assert.equal(oldPersonal.parameters.personalArrivals,3);
+  assert.equal(oldPersonal.parameters.sharedReturns,0);
+
+  assert.throws(()=>runSimulation({user:sim,hubId:'hub-central',scenarioType:'arrival_surge'}),e=>e.status===400,'at least one arriving vehicle');
+  assert.throws(()=>runSimulation({user:sim,hubId:'hub-central',scenarioType:'arrival_surge',personalArrivals:201}),e=>e.status===400);
+  assert.deepEqual(liveVehicles(),before,'Simulation must not mutate live vehicle state (BR-32).');
+});
+
+test('UC-023 Booking rush: missed bookings and shortage level; recommendations hand off to UC-018 and UC-020', () => {
+  const sim=addUser('Simulation Operator');
+  const operator=addUser('Operator');
+  const ctx=getHubBaselineContext('hub-central');
+  const bookable=ctx.bookableSharedVehicles;
+  assert.ok(bookable>0,'the seed has bookable shared vehicles at Hub A');
+  const before=liveVehicles();
+
+  const light=runSimulation({user:sim,hubId:'hub-central',scenarioType:'booking_rush',bookingRequests:1});
+  assert.equal(light.results.servedBookings,1);
+  assert.equal(light.results.unservedBookings,0);
+  assert.equal(light.results.projectedBookableSharedVehicles,bookable-1);
+  assert.ok(light.results.projectedSharedSlotOccupancyPercent<light.results.currentSharedSlotOccupancyPercent,'a booked vehicle frees its Shared slot');
+  if (bookable-1>Math.floor(ctx.sharedFleet*ctx.thresholds.sharedVehicleShortagePercent/100)) {
+    assert.equal(light.results.vehicleAvailabilityLevel,'Normal');
+    assert.equal(light.recommendations.length,0);
+  }
+
+  const rush=runSimulation({user:sim,hubId:'hub-central',scenarioType:'booking_rush',bookingRequests:bookable+3});
+  assert.equal(rush.results.servedBookings,bookable);
+  assert.equal(rush.results.unservedBookings,3);
+  assert.equal(rush.results.projectedBookableSharedVehicles,0);
+  assert.equal(rush.results.vehicleAvailabilityLevel,'Critical');
+  const bring=rush.recommendations.find(r=>r.type==='REDISTRIBUTE_VEHICLES');
+  const redirect=rush.recommendations.find(r=>r.type==='REDIRECT_USERS');
+  assert.equal(bring.payload.targetHubId,'hub-central','vehicles are brought INTO the busy Hub');
+  assert.ok(bring.payload.sourceHubId && bring.payload.sourceHubId!=='hub-central');
+  assert.ok(bring.payload.vehicleCount>=1 && bring.payload.vehicleCount<=bring.payload.neededVehicles);
+  assert.equal(redirect.payload.kind,'booking');
+  assert.ok(redirect.payload.targetHubId && redirect.payload.targetHubId!=='hub-central');
+  assert.deepEqual(liveVehicles(),before,'Simulation must not mutate live vehicle state (BR-32).');
+  assert.throws(()=>runSimulation({user:sim,hubId:'hub-central',scenarioType:'booking_rush',bookingRequests:0}),e=>e.status===400);
+
+  // UC-025: sending re-checks the live state; the Operator then plans the moves from the source Hub into Hub A (UC-018).
+  const sent=applyRecommendation({user:sim,recommendationId:bring.id});
+  assert.equal(sent.recommendation.status,'Sent for Execution');
+  const tasks=planFromHandoff({user:operator,handoffId:sent.handoff.id});
+  assert.equal(tasks.length,bring.payload.vehicleCount);
+  assert.ok(tasks.every(t=>t.to_hub_id==='hub-central' && t.from_hub_id===bring.payload.sourceHubId));
+  assert.equal(applyRecommendation({user:sim,recommendationId:redirect.id}).recommendation.status,'Sent for Execution');
 });

@@ -128,6 +128,11 @@ Useful commands (all from the project root):
 - **Holding area**: at least 40% of a Hub's Holding slots stay free (`parking.holdingFreeReservePercent`). A personal request that would have to wait and would use more is refused with "waiting area full". A personal vehicle that is not collected 5 minutes after reaching 100% gets a warning and is moved to Holding; an Operator hands it back.
 - **Vehicle redistribution** (UC-018, `server/src/services/redistributionService.js`): suggestions and manual moves; tasks go Requested → In Progress → Done; the vehicle is `In Transfer` meanwhile and a destination Shared slot is kept for it.
 - **User redistribution** (`server/src/services/userRedirectService.js`, UC-020; advisory only): when a Hub has no bookable vehicle or no free Shared slot, an Operator asks students to use another Open Hub. Nothing is moved and no booking is changed; students see a "Busy, please use X" notice in Book and View Hubs and receive a notification. One active redirection per Hub.
+- **What-if situations** (UC-023, `server/src/services/simulationService.js`): five situations, each on a copy of one Hub.
+  - *Arrival surge*: personal vehicles arrive to park (Personal slots) and/or shared vehicles are returned to this Hub (Shared slots, then available again). Both are given in one run. Results per slot type: occupancy, level, vehicles without a slot, and whether the 10% Shared return reserve stays free (BR-40). Recommendations: an alternative-Hub advisory for Personal parking (UC-020) and/or moving shared vehicles to the Hub with the most room (UC-018). This situation replaces the former *Arrival surge* (`parking_surge`) and *Vehicle imbalance* (`vehicle_imbalance`); the API still accepts both old names and stores the run as `arrival_surge`.
+  - *Hub nearly full*: the Hub starts at a chosen occupancy (50–100%), then more vehicles arrive in one slot type.
+  - *Booking rush*: many shared-vehicle bookings at one Hub. Each booking takes one bookable vehicle (Available, at least 30% battery) and frees its Shared slot. Results: bookings served and missed, bookable vehicles left, and the shortage level (20% of the fleet or less, as on the Hub dashboard). Recommendations: bring vehicles in before the rush from a Hub that stays above its own shortage level (UC-018, limited by the free Shared slots that keep the return reserve) and, when bookings are missed, point students to a Hub with bookable vehicles (UC-020).
+  - *Charging rush* and *Charger outage*: see "Scheduler and charging values".
 - **Incidents** (UC-019, `server/src/services/incidentService.js`): Operators acknowledge and resolve incidents, optionally restoring the vehicle, slot or charger.
 - **Menus per role**: Student = Book / Park / Charge / Report / View Hubs. Operator = Hub Dashboard, Smart Charging, Incidents, Vehicle & User Redistribution, What-if Simulation (view). Simulation Operator = Hub Dashboard, What-if Simulation. Admin = User Accounts, Roles & Access, Configuration. Menus are enforced in the client; the API keeps its role checks per route (an Admin can technically call Operator routes).
 - An existing demo database is upgraded automatically at start (new columns/tables are added); no reseed is needed.
@@ -197,7 +202,7 @@ Timing reminders, the 3-hour overdue-trip warning and parking/charging overstay 
 
 ## Tests and verification
 
-Run the backend workflow tests from the project root (`node --test server/test/*.test.js`, 55 tests, each run uses an in-memory database from `server/testSetup.js`, so the demo data is untouched):
+Run the backend workflow tests from the project root (`node --test server/test/*.test.js`, 58 tests, each run uses an in-memory database from `server/testSetup.js`, so the demo data is untouched):
 
 ```bash
 npm test

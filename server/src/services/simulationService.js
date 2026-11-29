@@ -12,12 +12,25 @@ import { calculatePriority, compareRanked, chargeMinutesNeeded, outranksEnough }
 const UNUSABLE_STATUSES = new Set(['Out of Service', 'Status Unknown', 'Connection Lost']); // BR-28
 
 const scenarioLabels = {
-  parking_surge: 'Sudden increase of arrivals at a Hub',
+  arrival_surge: 'Arrival surge (personal vehicles arrive and shared vehicles are returned)',
   capacity_pressure: 'Hub approaching full parking capacity',
+  booking_rush: 'Booking rush (many shared-vehicle bookings at one Hub)',
   charger_outage: 'Charger outage',
-  charging_demand: 'Increased charging demand',
-  vehicle_imbalance: 'Vehicle concentration at one Hub'
+  charging_demand: 'Increased charging demand'
 };
+
+// "Sudden increase of arrivals" (parking_surge) and "Vehicle concentration at one Hub" (vehicle_imbalance) were merged into
+// arrival_surge. The old names are still accepted by the API and mapped here; runs stored under the old names keep their name.
+function normalizeScenario(scenarioType, input) {
+  if (scenarioType === 'parking_surge') {
+    requireValue(input.slotType === undefined || ['Personal', 'Shared'].includes(input.slotType), 400, 'slotType must be Personal or Shared.');
+    const n = input.demandDelta ?? 2;
+    const shared = input.slotType === 'Shared';
+    return ['arrival_surge', { personalArrivals: shared ? 0 : n, sharedReturns: shared ? n : 0, ...input }];
+  }
+  if (scenarioType === 'vehicle_imbalance') return ['arrival_surge', { personalArrivals: 0, sharedReturns: input.demandDelta ?? 2, ...input }];
+  return [scenarioType, input];
+}
 
 const isOperator = user => user?.role === 'Simulation Operator' || user?.role === 'Admin';
 
@@ -79,6 +92,41 @@ function pickDestinationHub(network, sourceHubId, slotType, needed) {
     .sort((a, b) => a.stats.percent - b.stats.percent || String(a.hub.id).localeCompare(String(b.hub.id)))[0]?.hub ?? null;
 }
 
+// How many vehicles a Hub can still take in one slot type: it keeps the return reserve (BR-40) and stays below warning level (BR-31).
+function receivingRoom(stats, slotType) {
+  if (!stats?.total) return 0;
+  const byReserve = stats.free - reserveSlots(slotType, stats.total);
+  const byWarning = Math.ceil(stats.total * config.thresholds.parkingWarningPercent / 100) - 1 - stats.occupied;
+  return Math.max(0, Math.min(byReserve, byWarning));
+}
+
+// The Hub with the most room, so a move can still be proposed when no single Hub can take every vehicle.
+function bestReceivingHub(network, sourceHubId, slotType) {
+  return network
+    .filter(h => h.id !== sourceHubId && h.status === 'Open')
+    .map(h => ({ ...h, room: receivingRoom(h.slots[slotType], slotType) }))
+    .filter(h => h.room >= 1)
+    .sort((a, b) => b.room - a.room || String(a.id).localeCompare(String(b.id)))[0] ?? null;
+}
+
+// Shared-vehicle shortage, the same rule as the Hub dashboard: at most sharedVehicleShortagePercent of the fleet can be booked.
+const shortageLimit = fleet => Math.floor(fleet * config.thresholds.sharedVehicleShortagePercent / 100);
+function availabilityLevel(bookable, fleet, unservedBookings = 0) {
+  if (unservedBookings > 0 || bookable === 0) return 'Critical';
+  if (fleet && bookable <= shortageLimit(fleet)) return 'Warning';
+  return 'Normal';
+}
+
+// A Hub that can give shared vehicles (booking rush, UC-018): open, and still above its own shortage level after giving them.
+// `spare` is how many bookable vehicles it can give.
+function pickDonorHub(network, receivingHubId) {
+  return network
+    .filter(h => h.id !== receivingHubId && h.status === 'Open')
+    .map(h => ({ ...h, spare: (h.bookableSharedVehicles ?? 0) - (shortageLimit(h.sharedFleet ?? 0) + 1) }))
+    .filter(h => h.spare >= 1)
+    .sort((a, b) => b.spare - a.spare || String(a.id).localeCompare(String(b.id)))[0] ?? null;
+}
+
 /* ----------------------------------------------------------------------------------------------
  * Baseline snapshot (BR-32): the selected Hub in detail, and a summary of every Hub for destinations.
  * -------------------------------------------------------------------------------------------- */
@@ -98,7 +146,11 @@ function captureBaseline(hubId) {
     return {
       id: h.id, name: h.name, status: h.status,
       slots: { Shared: slotStats(hubSlots, 'Shared'), Personal: slotStats(hubSlots, 'Personal') },
-      availableSharedVehicles: db.prepare(`SELECT COUNT(*) AS c FROM vehicles WHERE hub_id=? AND kind='shared' AND status='Available'`).get(h.id).c
+      availableSharedVehicles: db.prepare(`SELECT COUNT(*) AS c FROM vehicles WHERE hub_id=? AND kind='shared' AND status='Available'`).get(h.id).c,
+      // Bookable = Available with at least the minimum battery to book (BR-10); the fleet is every shared vehicle at the Hub.
+      bookableSharedVehicles: db.prepare(`SELECT COUNT(*) AS c FROM vehicles WHERE hub_id=? AND kind='shared' AND status='Available' AND battery_level>=?`)
+        .get(h.id, config.booking.minimumBatteryToBookPercent).c,
+      sharedFleet: db.prepare(`SELECT COUNT(*) AS c FROM vehicles WHERE hub_id=? AND kind='shared'`).get(h.id).c
     };
   });
   return { hub, vehicles, slots, chargers, chargingQueue, network, capturedAt: nowIso() };
@@ -137,7 +189,15 @@ function readParameters(scenarioType, input, baseline) {
   const name = String(input.label ?? '').trim().slice(0, 80);
   if (name) parameters.runName = name;
   const hasValue = value => value !== undefined && value !== null && value !== '';
-  if (scenarioType === 'parking_surge' || scenarioType === 'capacity_pressure') {
+  if (scenarioType === 'arrival_surge') {
+    // Everything that arrives at the Hub in one situation: personal vehicles that come to park (Personal slots) and shared
+    // vehicles whose trips end here (Shared slots; they can be booked again afterwards).
+    parameters.personalArrivals = readInteger(input.personalArrivals, 'personalArrivals (personal vehicles arriving to park)', 0, 200, 0);
+    parameters.sharedReturns = readInteger(input.sharedReturns, 'sharedReturns (shared vehicles returned to this Hub)', 0, 200, 0);
+    requireValue(parameters.personalArrivals + parameters.sharedReturns > 0, 400,
+      'Enter at least one personal vehicle arriving to park or one shared vehicle returned to this Hub.');
+    if (parameters.sharedReturns) parameters.assumption = 'Returned shared vehicles that find a Shared slot are counted as available; their battery after the trip is not modelled.';
+  } else if (scenarioType === 'capacity_pressure') {
     parameters.demandDelta = readInteger(input.demandDelta, 'demandDelta (extra arriving vehicles)', 1, 200, 2);
     const slotType = input.slotType ?? 'Personal';
     requireValue(['Personal', 'Shared'].includes(slotType), 400, 'slotType must be Personal or Shared.');
@@ -146,8 +206,9 @@ function readParameters(scenarioType, input, baseline) {
       // The Hub is assumed to start this full (or fuller, if the baseline already is) before the extra vehicles arrive.
       parameters.startOccupancyPercent = readInteger(input.startOccupancyPercent, 'startOccupancyPercent (starting occupancy)', 50, 100, 90);
     }
-  } else if (scenarioType === 'vehicle_imbalance') {
-    parameters.demandDelta = readInteger(input.demandDelta, 'demandDelta (extra vehicles concentrated at this Hub)', 1, 200, 2);
+  } else if (scenarioType === 'booking_rush') {
+    // Extra shared-vehicle bookings at this Hub in a short period (before any vehicle can be moved in or returned).
+    parameters.bookingRequests = readInteger(input.bookingRequests ?? input.demandDelta, 'bookingRequests (shared-vehicle bookings at this Hub)', 1, 200, 5);
   } else {
     if (scenarioType === 'charging_demand') {
       parameters.demandDelta = readInteger(input.demandDelta, 'demandDelta (extra charging requests)', 1, 200, 2);
@@ -456,20 +517,45 @@ function simulateChargingQueue({ requests, arrivals = [], chargers, powerLimitKw
 /* ----------------------------------------------------------------------------------------------
  * Simulation
  * -------------------------------------------------------------------------------------------- */
+const LEVEL_RANK = { Normal: 0, Warning: 1, Critical: 2 };
+
 function simulate(scenarioType, baseline, parameters) {
   const demand = parameters.demandDelta ?? 0;
-  const slotType = parameters.slotType ?? (scenarioType === 'vehicle_imbalance' ? 'Shared' : 'Personal');
-  const parkingExtra = ['parking_surge', 'capacity_pressure', 'vehicle_imbalance'].includes(scenarioType) ? demand : 0;
+  const isArrival = scenarioType === 'arrival_surge';
+  const isBooking = scenarioType === 'booking_rush';
+  const slotType = parameters.slotType ?? 'Personal'; // capacity_pressure
+  // Vehicles that arrive on top of the occupied slots: one number per slot type in arrival_surge, one for the chosen type in capacity_pressure.
+  const extraFor = type => (isArrival ? (type === 'Personal' ? parameters.personalArrivals : parameters.sharedReturns) || 0
+    : scenarioType === 'capacity_pressure' && type === slotType ? demand : 0);
   const startFor = type => {
     if (scenarioType !== 'capacity_pressure' || type !== slotType) return 0;
     const total = baseline.slots.filter(s => s.slot_type === type && !UNUSABLE_STATUSES.has(s.status)).length;
     return Math.ceil(total * parameters.startOccupancyPercent / 100);
   };
-  const personal = slotStats(baseline.slots, 'Personal', slotType === 'Personal' ? parkingExtra : 0, startFor('Personal'));
-  const shared = slotStats(baseline.slots, 'Shared', slotType === 'Shared' ? parkingExtra : 0, startFor('Shared'));
-  const affected = slotType === 'Shared' ? shared : personal;
+  const personal = slotStats(baseline.slots, 'Personal', extraFor('Personal'), startFor('Personal'));
+  const shared = slotStats(baseline.slots, 'Shared', extraFor('Shared'), startFor('Shared'));
+  // arrival_surge: the slot type in the worse position is the "affected" one; a type without arrivals is never chosen.
+  const sharedWorse = (shared.unserved - personal.unserved)
+    || (LEVEL_RANK[levelOf(shared.projectedPercent)] - LEVEL_RANK[levelOf(personal.projectedPercent)])
+    || (shared.projectedPercent - personal.projectedPercent);
+  const affectedType = isBooking ? 'Shared' : !isArrival ? slotType
+    : !parameters.sharedReturns ? 'Personal' : !parameters.personalArrivals ? 'Shared' : sharedWorse > 0 ? 'Shared' : 'Personal';
+  const affected = affectedType === 'Shared' ? shared : personal;
 
   const availableSharedVehicles = baseline.vehicles.filter(v => v.kind === 'shared' && v.status === 'Available').length;
+  const minBattery = config.booking.minimumBatteryToBookPercent;
+  const bookable = baseline.vehicles.filter(v => v.kind === 'shared' && v.status === 'Available' && v.battery_level >= minBattery).length;
+  const fleet = baseline.vehicles.filter(v => v.kind === 'shared').length;
+  const returnReserve = reserveSlots('Shared', shared.total); // BR-40
+  // arrival_surge: returned vehicles that found a Shared slot are at the Hub and available again.
+  const acceptedReturns = isArrival ? (parameters.sharedReturns || 0) - shared.unserved : 0;
+  // booking_rush: each booking takes one bookable vehicle; a booked vehicle frees its Shared slot when it is booked (BR-39).
+  const bookings = isBooking ? parameters.bookingRequests : 0;
+  const served = Math.min(bookings, bookable);
+  const sharedOccupiedAfter = isBooking ? Math.max(0, shared.occupied - served) : Math.min(shared.total, shared.startOccupied + extraFor('Shared'));
+  const projectedSharedPercent = isBooking ? (shared.total ? Math.round((sharedOccupiedAfter / shared.total) * 100) : 0) : shared.projectedPercent;
+  // Most vehicles the Shared slots can hold while staying below warning level (BR-31) and keeping the return reserve (BR-40).
+  const sharedOkOccupied = Math.max(0, Math.min(Math.ceil(shared.total * config.thresholds.parkingWarningPercent / 100) - 1, shared.total - returnReserve));
   const availableChargers = baseline.chargers.filter(c => c.status === 'Available').length;
   const hubLimitKw = Number(baseline.hub.power_limit_kw);
   const powerLimitKw = parameters.powerLimitKw ?? hubLimitKw;
@@ -505,13 +591,42 @@ function simulate(scenarioType, baseline, parameters) {
     currentPersonalSlotOccupancyPercent: personal.percent,
     projectedPersonalSlotOccupancyPercent: personal.projectedPercent,
     currentSharedSlotOccupancyPercent: shared.percent,
-    projectedSharedSlotOccupancyPercent: shared.projectedPercent,
-    affectedSlotType: slotType,
+    projectedSharedSlotOccupancyPercent: projectedSharedPercent,
+    affectedSlotType: affectedType,
     currentOccupancyLevel: levelOf(affected.percent),
-    occupancyLevel: levelOf(affected.projectedPercent),
-    unservedVehicles: affected.unserved,
+    occupancyLevel: isBooking ? levelOf(projectedSharedPercent) : levelOf(affected.projectedPercent),
+    unservedVehicles: isArrival ? personal.unserved + shared.unserved : isBooking ? 0 : affected.unserved,
     currentAvailableSharedVehicles: availableSharedVehicles,
-    projectedAvailableSharedVehicles: availableSharedVehicles + (scenarioType === 'vehicle_imbalance' ? demand : 0),
+    projectedAvailableSharedVehicles: isBooking ? Math.max(0, availableSharedVehicles - served) : availableSharedVehicles + acceptedReturns,
+    ...(isArrival ? {
+      personalArrivals: parameters.personalArrivals,
+      sharedReturns: parameters.sharedReturns,
+      currentPersonalOccupancyLevel: levelOf(personal.percent),
+      personalOccupancyLevel: levelOf(personal.projectedPercent),
+      currentSharedOccupancyLevel: levelOf(shared.percent),
+      sharedOccupancyLevel: levelOf(shared.projectedPercent),
+      unservedPersonalVehicles: personal.unserved,
+      unservedSharedVehicles: shared.unserved,
+      sharedReturnReserveSlots: returnReserve,
+      projectedFreeSharedSlots: shared.total - sharedOccupiedAfter,
+      sharedReserveBroken: (parameters.sharedReturns || 0) > 0 && shared.total - sharedOccupiedAfter < returnReserve,
+      sharedVehiclesToMove: (parameters.sharedReturns || 0) > 0 ? Math.max(0, shared.startOccupied + parameters.sharedReturns - sharedOkOccupied) : 0
+    } : {}),
+    ...(isBooking ? {
+      bookingRequests: bookings,
+      minimumBatteryToBookPercent: minBattery,
+      sharedFleetAtHub: fleet,
+      shortageThresholdPercent: config.thresholds.sharedVehicleShortagePercent,
+      currentBookableSharedVehicles: bookable,
+      projectedBookableSharedVehicles: bookable - served,
+      servedBookings: served,
+      unservedBookings: bookings - served,
+      currentVehicleAvailabilityLevel: availabilityLevel(bookable, fleet),
+      vehicleAvailabilityLevel: availabilityLevel(bookable - served, fleet, bookings - served),
+      sharedReturnReserveSlots: returnReserve,
+      currentFreeSharedSlots: shared.free,
+      projectedFreeSharedSlots: shared.total - sharedOccupiedAfter
+    } : {}),
     currentAvailableChargers: availableChargers,
     projectedAvailableChargers: Math.max(0, availableChargers - outAvailable),
     outageChargerCodes: parameters.outageChargerCodes ?? [],
@@ -552,6 +667,24 @@ function simulate(scenarioType, baseline, parameters) {
 const pctWeights = w => `${Math.round(w.need * 100)}/${Math.round(w.urgency * 100)}/${Math.round(w.waiting * 100)}`;
 
 function buildSummary(type, r, parameters) {
+  if (type === 'arrival_surge') {
+    const parts = [];
+    if (parameters.personalArrivals) {
+      parts.push(`${parameters.personalArrivals} personal vehicle(s) arrive to park: Personal-slot occupancy reaches ${r.projectedPersonalSlotOccupancyPercent}% (${r.personalOccupancyLevel})${r.unservedPersonalVehicles ? ` and ${r.unservedPersonalVehicles} find no free Personal slot` : ''}.`);
+    }
+    if (parameters.sharedReturns) {
+      parts.push(`${parameters.sharedReturns} shared vehicle(s) are returned here: Shared-slot occupancy reaches ${r.projectedSharedSlotOccupancyPercent}% (${r.sharedOccupancyLevel})${r.unservedSharedVehicles ? ` and ${r.unservedSharedVehicles} cannot be returned (no free Shared slot)` : ''}.`
+        + `${r.sharedReserveBroken ? ` Only ${Math.max(0, r.projectedFreeSharedSlots)} Shared slot(s) stay free, fewer than the ${r.sharedReturnReserveSlots} kept for returns (BR-40).` : ''}`
+        + ` ${r.projectedAvailableSharedVehicles} shared vehicle(s) would be available at this Hub.`);
+    }
+    return `${parts.join(' ')} This is a simulated forecast, not a live status change.`;
+  }
+  if (type === 'booking_rush') {
+    const unserved = r.unservedBookings ? ` ${r.unservedBookings} booking(s) find no bookable vehicle.` : '';
+    return `${r.bookingRequests} shared-vehicle booking(s) at ${r.hubName}: ${r.servedBookings} can be served from ${r.currentBookableSharedVehicles} bookable vehicle(s) (Available, at least ${r.minimumBatteryToBookPercent}% battery).${unserved}`
+      + ` ${r.projectedBookableSharedVehicles} of ${r.sharedFleetAtHub} shared vehicle(s) stay bookable (${r.vehicleAvailabilityLevel}; shortage at ${r.shortageThresholdPercent}% of the fleet or less).`
+      + ` Booked vehicles free their Shared slots: occupancy goes from ${r.currentSharedSlotOccupancyPercent}% to ${r.projectedSharedSlotOccupancyPercent}%. This is a simulated forecast, not a live status change.`;
+  }
   if (type === 'parking_surge' || type === 'capacity_pressure') {
     const start = type === 'capacity_pressure' ? `Starting from at least ${parameters.startOccupancyPercent}% occupancy, the` : 'The';
     const unserved = r.unservedVehicles ? ` ${r.unservedVehicles} vehicle(s) would find no free ${r.affectedSlotType} slot.` : '';
@@ -613,35 +746,99 @@ function buildRecommendations(type, baseline, results, parameters) {
     }
     return recommendations;
   }
-  if (type === 'vehicle_imbalance') {
-    const count = Math.min(parameters.demandDelta, results.projectedAvailableSharedVehicles);
-    const target = pickDestinationHub(baseline.network, hubId, 'Shared', count);
-    return [{
-      type: 'REDISTRIBUTE_VEHICLES', title: 'Review vehicle redistribution',
-      description: target
-        ? `Prepare a proposed redistribution of ${count} shared vehicle(s) to ${target.name} for UC-018; the Operator validates source and destination capacity.`
-        : 'No other Hub can receive vehicles in the baseline (open, free Shared slots with the 10% reserve, below warning level). Review manually.',
-      benefit: 'May improve the distribution of shared vehicles between Hubs.',
-      payload: { sourceHubId: hubId, targetHubId: target?.id ?? null, targetHubName: target?.name ?? null, vehicleCount: count }
-    }];
+  if (type === 'booking_rush') return bookingRushRecommendations(baseline, results);
+  if (type === 'arrival_surge') {
+    const recommendations = [];
+    if (parameters.personalArrivals && (results.personalOccupancyLevel !== 'Normal' || results.unservedPersonalVehicles > 0)) {
+      recommendations.push(redirectRecommendation(baseline, 'Personal', results.unservedPersonalVehicles,
+        results.projectedPersonalSlotOccupancyPercent, results.personalOccupancyLevel));
+    }
+    if (parameters.sharedReturns && (results.sharedOccupancyLevel !== 'Normal' || results.unservedSharedVehicles > 0 || results.sharedReserveBroken)) {
+      // Too many shared vehicles at one Hub: move some to a Hub with room, so returns keep finding a Shared slot (UC-018, BR-29, BR-40).
+      const needed = Math.min(results.sharedVehiclesToMove, results.projectedAvailableSharedVehicles);
+      const target = needed > 0 ? bestReceivingHub(baseline.network, hubId, 'Shared') : null;
+      const count = target ? Math.min(needed, target.room) : 0;
+      const partly = count < needed ? ` (${needed} would be needed; ${target?.name} can take only ${count} and stay below warning level)` : '';
+      recommendations.push({
+        type: 'REDISTRIBUTE_VEHICLES', title: 'Move shared vehicles to another Hub',
+        description: target
+          ? `Prepare a proposed redistribution of ${count} shared vehicle(s) from ${baseline.hub.name} to ${target.name} for UC-018${partly}, so returns keep finding a Shared slot here (${results.sharedReturnReserveSlots} kept free for returns). The Operator validates source and destination capacity.`
+          : needed < 1 ? 'No available shared vehicle can be moved in the scenario. Review manually.'
+          : 'No other Hub can receive shared vehicles in the baseline without reaching warning level or losing its 10% return reserve. Review manually or redirect returns.',
+        benefit: `Frees Shared slots at ${baseline.hub.name}${results.unservedSharedVehicles ? ` for the ${results.unservedSharedVehicles} vehicle(s) that could not be returned` : ''}.`,
+        payload: { sourceHubId: hubId, sourceHubName: baseline.hub.name, targetHubId: target?.id ?? null, targetHubName: target?.name ?? null,
+          vehicleCount: count, neededVehicles: needed }
+      });
+    }
+    return recommendations;
   }
+  // capacity_pressure
   if (results.occupancyLevel === 'Normal' && results.unservedVehicles === 0) return [];
   const slotType = results.affectedSlotType;
-  const target = pickDestinationHub(baseline.network, hubId, slotType, Math.max(1, results.unservedVehicles));
-  return [{
-    type: 'REDIRECT_USERS', title: 'Review an alternative-Hub advisory',
-    description: target
-      ? `Pass a proposed redirect advisory towards ${target.name} to UC-020; the target Hub is checked again for warning level and free capacity.`
-      : 'No other Hub is below warning level with free capacity in the baseline. Review manually.',
-    benefit: 'May guide students toward Hubs with available capacity.',
-    payload: { sourceHubId: hubId, targetHubId: target?.id ?? null, targetHubName: target?.name ?? null, slotType,
-      projectedOccupancy: slotType === 'Shared' ? results.projectedSharedSlotOccupancyPercent : results.projectedPersonalSlotOccupancyPercent,
-      level: results.occupancyLevel }
-  }];
+  return [redirectRecommendation(baseline, slotType, results.unservedVehicles,
+    slotType === 'Shared' ? results.projectedSharedSlotOccupancyPercent : results.projectedPersonalSlotOccupancyPercent, results.occupancyLevel)];
 }
 
-export function runSimulation({ user, hubId, scenarioType, ...input }) {
+// UC-020 advisory towards a Hub with free slots of the same type (BR-31).
+function redirectRecommendation(baseline, slotType, unserved, projectedOccupancy, level) {
+  const hubId = baseline.hub.id;
+  const target = pickDestinationHub(baseline.network, hubId, slotType, Math.max(1, unserved));
+  return {
+    type: 'REDIRECT_USERS', title: 'Review an alternative-Hub advisory',
+    description: target
+      ? `Pass a proposed redirect advisory towards ${target.name} to UC-020 for ${slotType} parking; the target Hub is checked again for warning level and free capacity.`
+      : 'No other Hub is below warning level with free capacity in the baseline. Review manually.',
+    benefit: 'May guide students toward Hubs with available capacity.',
+    payload: { sourceHubId: hubId, targetHubId: target?.id ?? null, targetHubName: target?.name ?? null, slotType, projectedOccupancy, level }
+  };
+}
+
+// Booking rush: bring bookable vehicles in from a Hub that has spare ones BEFORE the rush (UC-018) and, when students would
+// miss out, point them to a Hub with bookable vehicles (UC-020), because moving vehicles takes time.
+function bookingRushRecommendations(baseline, r) {
+  if (r.vehicleAvailabilityLevel === 'Normal') return [];
+  const hubId = baseline.hub.id;
+  const hubName = baseline.hub.name;
+  const recommendations = [];
+  // Enough vehicles to serve the missed bookings and to keep this Hub above the shortage level.
+  const needed = r.unservedBookings + Math.max(0, shortageLimit(r.sharedFleetAtHub) + 1 - r.projectedBookableSharedVehicles);
+  // The vehicles arrive before the rush, so they need a Shared slot here now, keeping the return reserve (BR-29, BR-40).
+  const room = Math.max(0, r.currentFreeSharedSlots - r.sharedReturnReserveSlots);
+  const donor = pickDonorHub(baseline.network, hubId);
+  const count = Math.min(needed, room, donor?.spare ?? 0);
+  const limit = count >= needed ? ''
+    : count === room ? `; limited by the ${room} Shared slot(s) free at ${hubName} after keeping ${r.sharedReturnReserveSlots} for returns`
+    : `; limited by the ${donor.spare} vehicle(s) ${donor.name} can give without a shortage of its own`;
+  recommendations.push({
+    type: 'REDISTRIBUTE_VEHICLES', title: 'Bring shared vehicles to this Hub before the rush',
+    description: donor && count > 0
+      ? `Prepare a proposed redistribution of ${count} shared vehicle(s) from ${donor.name} to ${hubName} for UC-018, before the rush (${needed} needed${limit}). ${donor.name} keeps more than ${r.shortageThresholdPercent}% of its fleet bookable. The Operator validates source and destination capacity.`
+      : !donor ? 'No other open Hub can give bookable shared vehicles without a shortage of its own. Review manually.'
+      : `${hubName} has no free Shared slot for incoming vehicles after keeping ${r.sharedReturnReserveSlots} for returns. Review manually or point students to another Hub.`,
+    benefit: count > 0 ? `Up to ${count} more booking(s) could be served at ${hubName}.` : 'Shows that redistribution alone cannot absorb this rush.',
+    payload: { direction: 'into_affected_hub', sourceHubId: donor && count > 0 ? donor.id : null, sourceHubName: donor?.name ?? null,
+      targetHubId: hubId, targetHubName: hubName, vehicleCount: count, neededVehicles: needed }
+  });
+  if (r.unservedBookings > 0) {
+    const target = baseline.network
+      .filter(h => h.id !== hubId && h.status === 'Open' && (h.bookableSharedVehicles ?? 0) > 0)
+      .sort((a, b) => b.bookableSharedVehicles - a.bookableSharedVehicles || String(a.id).localeCompare(String(b.id)))[0] ?? null;
+    recommendations.push({
+      type: 'REDIRECT_USERS', title: 'Point students to a Hub with bookable vehicles',
+      description: target
+        ? `Pass a proposed advisory to UC-020: students who cannot book at ${baseline.hub.name} are asked to use ${target.name} (${target.bookableSharedVehicles} bookable vehicle(s) in the baseline). The target Hub is checked again before sending.`
+        : 'No other open Hub has a bookable shared vehicle in the baseline. Review manually.',
+      benefit: `May serve the ${r.unservedBookings} booking(s) that find no vehicle here while vehicles are being moved.`,
+      payload: { kind: 'booking', sourceHubId: hubId, targetHubId: target?.id ?? null, targetHubName: target?.name ?? null,
+        slotType: 'Shared', unservedBookings: r.unservedBookings }
+    });
+  }
+  return recommendations;
+}
+
+export function runSimulation({ user, hubId, scenarioType: requestedType, ...rawInput }) {
   requireValue(isOperator(user), 403, 'Only the Strategic Simulation Operator can run a what-if simulation.');
+  const [scenarioType, input] = normalizeScenario(requestedType, rawInput);
   requireValue(Object.hasOwn(scenarioLabels, scenarioType), 400, 'Choose a supported scenario type.');
   const runId = makeId('sim');
   // Everything is computed first; nothing is stored unless the whole run succeeds (UC-023 failure postcondition, BR-36).
@@ -686,8 +883,14 @@ export function getHubBaselineContext(hubId) {
     sharedOnChargers: baseline.chargingQueue.filter(r => r.kind === 'shared' && ['Assigned', 'Charging'].includes(r.status)).length,
     holding: holdingAtBaseline(baseline),
     availableSharedVehicles: baseline.vehicles.filter(v => v.kind === 'shared' && v.status === 'Available').length,
-    thresholds: { warningPercent: config.thresholds.parkingWarningPercent, criticalPercent: config.thresholds.parkingCriticalPercent },
-    defaults: { weights: configuredWeights(), startOccupancyPercent: 90, urgentSharePercent: 30, demandSeed: 1 },
+    bookableSharedVehicles: baseline.vehicles.filter(v => v.kind === 'shared' && v.status === 'Available'
+      && v.battery_level >= config.booking.minimumBatteryToBookPercent).length,
+    sharedFleet: baseline.vehicles.filter(v => v.kind === 'shared').length,
+    minimumBatteryToBookPercent: config.booking.minimumBatteryToBookPercent,
+    returnReserveSlots: reserveSlots('Shared', shared.total),
+    thresholds: { warningPercent: config.thresholds.parkingWarningPercent, criticalPercent: config.thresholds.parkingCriticalPercent,
+      sharedVehicleShortagePercent: config.thresholds.sharedVehicleShortagePercent },
+    defaults: { weights: configuredWeights(), startOccupancyPercent: 90, urgentSharePercent: 30, demandSeed: 1, bookingRequests: 5 },
     capturedAt: baseline.capturedAt
   };
 }
@@ -761,9 +964,16 @@ function validateRecommendationNow(type, payload) {
     const pending = db.prepare(`SELECT COUNT(*) AS c FROM charging_requests WHERE hub_id=? AND status IN ('Queued','Assigned')`).get(payload.hubId).c;
     return pending > 0 ? null : 'There is no waiting or assigned charging request left to adjust.';
   }
+  if (type === 'REDISTRIBUTE_VEHICLES' && !payload.sourceHubId) return 'The simulation found no Hub that can give shared vehicles.';
   if (!openHub(payload.sourceHubId)) return 'The source Hub is no longer open.';
   if (!payload.targetHubId) return 'The simulation found no Hub that can receive vehicles or users.';
   if (!openHub(payload.targetHubId)) return 'The target Hub is no longer open.';
+  if (type === 'REDIRECT_USERS' && payload.kind === 'booking') {
+    // Booking rush: the target Hub must still have a bookable shared vehicle (BR-10).
+    const bookable = db.prepare(`SELECT COUNT(*) AS c FROM vehicles WHERE hub_id=? AND kind='shared' AND status='Available' AND battery_level>=?`)
+      .get(payload.targetHubId, config.booking.minimumBatteryToBookPercent).c;
+    return bookable > 0 ? null : 'The target Hub has no bookable shared vehicle any more.';
+  }
   if (type === 'REDIRECT_USERS') {
     const stats = liveSlotStats(payload.targetHubId, payload.slotType || 'Personal');
     return stats.free > 0 && stats.percent < config.thresholds.parkingWarningPercent

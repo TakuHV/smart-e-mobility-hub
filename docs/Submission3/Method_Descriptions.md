@@ -151,7 +151,7 @@ Conventions: parameters in braces are one object argument; "Called from" is the 
 
 | Method and parameters | Returns | Description | Called from |
 |---|---|---|---|
-| **runSimulation**({ user, hubId, scenarioType, ...input }) | SimulationRun | UC-023. Captures a baseline of the Hub, reads the scenario parameters, simulates one of five scenarios (parking_surge, capacity_pressure, charger_outage, charging_demand, vehicle_imbalance) and builds recommendations. The run and its recommendations are stored in one transaction. Strategic Simulation Operator only. | POST /api/simulation/runs |
+| **runSimulation**({ user, hubId, scenarioType, ...input }) | SimulationRun | UC-023. Captures a baseline of the Hub, reads the scenario parameters, simulates one of five scenarios (arrival_surge, capacity_pressure, booking_rush, charger_outage, charging_demand) and builds recommendations. The former parking_surge and vehicle_imbalance are still accepted and mapped to arrival_surge. The run and its recommendations are stored in one transaction. Strategic Simulation Operator only. | POST /api/simulation/runs |
 | **getHubBaselineContext**(hubId) | baseline summary | Read-only current state of a Hub for the scenario form: slot occupancy, usable chargers, charging capacity, queue length and default inputs. | GET /api/simulation/baseline/:hubId |
 | **listSimulationRuns**() | SimulationRun[] | Stored runs with recommendation counts. | GET /api/simulation/runs |
 | **getSimulationRun**(runId) | SimulationRun \| null | One run with parsed baseline, parameters, results and recommendations. | GET /api/simulation/runs/:runId |

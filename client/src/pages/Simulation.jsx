@@ -14,13 +14,18 @@ import RefreshButton from '../components/RefreshButton';
  */
 
 const SCENARIOS = [
-  { id: 'parking_surge', icon: '⇣', title: 'Arrival surge', text: 'More vehicles arrive at the Hub as it is now.' },
+  { id: 'arrival_surge', icon: '⇣', title: 'Arrival surge', text: 'Personal vehicles arrive to park and shared vehicles are returned here.' },
   { id: 'capacity_pressure', icon: '▣', title: 'Hub nearly full', text: 'The Hub starts almost full, then more vehicles arrive.' },
+  { id: 'booking_rush', icon: '⇡', title: 'Booking rush', text: 'Many students book shared vehicles at this Hub.' },
   { id: 'charging_demand', icon: '⚡', title: 'Charging rush', text: 'More charging requests; test other Scheduler weights.' },
-  { id: 'charger_outage', icon: '⨯', title: 'Charger outage', text: 'Chosen chargers fail; test a lower Power Limit and weights.' },
-  { id: 'vehicle_imbalance', icon: '⇄', title: 'Vehicle imbalance', text: 'Extra shared vehicles pile up at this Hub.' }
+  { id: 'charger_outage', icon: '⨯', title: 'Charger outage', text: 'Chosen chargers fail; test a lower Power Limit and weights.' }
 ];
-const scenarioInfo = type => SCENARIOS.find(s => s.id === type) || { icon: '◌', title: type, text: '' };
+// Runs stored before "Arrival surge" and "Vehicle imbalance" were merged keep their old name (they cannot be chosen any more).
+const LEGACY_SCENARIOS = [
+  { id: 'parking_surge', icon: '⇣', title: 'Arrival surge (old)', text: '' },
+  { id: 'vehicle_imbalance', icon: '⇄', title: 'Vehicle imbalance (old)', text: '' }
+];
+const scenarioInfo = type => [...SCENARIOS, ...LEGACY_SCENARIOS].find(s => s.id === type) || { icon: '◌', title: type, text: '' };
 
 // Scheduler weight presets, in percent. "Current settings" comes from the server (configuration.json).
 const WEIGHT_PRESETS = [
@@ -57,11 +62,19 @@ const METRICS = {
   projectedSharedSlotOccupancyPercent: { label: 'Shared slot occupancy (%)', better: 'lower', group: 'Parking' },
   unservedVehicles: { label: 'Vehicles without a free slot', better: 'lower', group: 'Parking' },
   projectedAvailableSharedVehicles: { label: 'Available shared EVs', better: null, group: 'Parking' },
-  projectedAvailableChargers: { label: 'Available chargers', better: 'higher', group: 'Charging' }
+  projectedAvailableChargers: { label: 'Available chargers', better: 'higher', group: 'Charging' },
+  unservedPersonalVehicles: { label: 'Without a free Personal slot', better: 'lower', group: 'Parking' },
+  unservedSharedVehicles: { label: 'Shared vehicles that cannot be returned', better: 'lower', group: 'Parking' },
+  projectedFreeSharedSlots: { label: 'Free Shared slots', better: 'higher', group: 'Parking' },
+  unservedBookings: { label: 'Bookings without a vehicle', better: 'lower', group: 'Booking' },
+  servedBookings: { label: 'Bookings served', better: 'higher', group: 'Booking' },
+  projectedBookableSharedVehicles: { label: 'Bookable shared EVs left', better: 'higher', group: 'Booking' }
 };
 
 const isCharging = type => type === 'charger_outage' || type === 'charging_demand';
-const isParking = type => type === 'parking_surge' || type === 'capacity_pressure';
+const isParking = type => type === 'capacity_pressure'; // the only situation with one slot type to choose
+const count = v => `${v ?? '—'}`;
+const levelBadge = v => (v ? <StatusBadge value={v}/> : '—');
 const minutes = value => {
   if (value === null) return 'Never';
   if (value === undefined) return '—';
@@ -84,6 +97,30 @@ function changeTone(now, then, better) {
 // The headline numbers of a run, each with its value "now" and in the scenario.
 function headlineMetrics(run) {
   const r = run.results;
+  const p = run.parameters || {};
+  if (run.scenario_type === 'booking_rush') {
+    return [
+      { label: 'Bookable shared EVs', then: r.projectedBookableSharedVehicles, now: r.currentBookableSharedVehicles, better: 'higher', show: count,
+        sub: `of ${r.sharedFleetAtHub} shared vehicles here` },
+      { label: 'Bookings without a vehicle', then: r.unservedBookings, now: 0, better: 'lower', show: count, sub: `${r.servedBookings} of ${r.bookingRequests} served` },
+      { label: 'Vehicle availability', then: r.vehicleAvailabilityLevel, now: r.currentVehicleAvailabilityLevel, show: levelBadge,
+        sub: `shortage at ${r.shortageThresholdPercent}% of the fleet or less` },
+      { label: 'Shared occupancy', then: r.projectedSharedSlotOccupancyPercent, now: r.currentSharedSlotOccupancyPercent, show: pct, sub: 'booked vehicles free their slots' }
+    ];
+  }
+  if (run.scenario_type === 'arrival_surge') {
+    const rows = [];
+    if (p.personalArrivals) rows.push(
+      { label: 'Personal occupancy', then: r.projectedPersonalSlotOccupancyPercent, now: r.currentPersonalSlotOccupancyPercent, better: 'lower', show: pct, sub: `+${p.personalArrivals} arriving to park` },
+      { label: 'No Personal slot', then: r.unservedPersonalVehicles, now: 0, better: 'lower', show: count });
+    if (p.sharedReturns) rows.push(
+      { label: 'Shared occupancy', then: r.projectedSharedSlotOccupancyPercent, now: r.currentSharedSlotOccupancyPercent, better: 'lower', show: pct, sub: `+${p.sharedReturns} returned` },
+      { label: 'Cannot be returned', then: r.unservedSharedVehicles, now: 0, better: 'lower', show: count,
+        sub: `${Math.max(0, r.projectedFreeSharedSlots)} slot(s) free, ${r.sharedReturnReserveSlots} kept for returns` },
+      { label: 'Shared EVs here', then: r.projectedAvailableSharedVehicles, now: r.currentAvailableSharedVehicles, show: count, sub: 'available' });
+    rows.push({ label: 'Level', then: r.occupancyLevel, now: r.currentOccupancyLevel, show: levelBadge, sub: `${r.affectedSlotType} slots, the worse type` });
+    return rows;
+  }
   if (isCharging(run.scenario_type)) {
     return [
       { label: 'Not ready in time', then: r.projectedLateVehicles, now: r.currentLateVehicles, better: 'lower',
@@ -110,6 +147,9 @@ function headlineMetrics(run) {
 function parameterChips(p = {}) {
   return Object.entries({
     'Extra demand': p.demandDelta || undefined,
+    'Personal arrivals': p.personalArrivals || undefined,
+    'Shared returns': p.sharedReturns || undefined,
+    'Bookings': p.bookingRequests,
     'Slot type': p.slotType,
     'Starts at': p.startOccupancyPercent !== undefined ? `${p.startOccupancyPercent}%` : undefined,
     'Tight deadline': p.urgentSharePercent !== undefined ? `${p.urgentSharePercent}%` : undefined,
@@ -152,7 +192,8 @@ function HubSnapshot({ context }) {
     ['Chargers', `${context.concurrentChargingCapacity} / ${context.usableChargerCount}`, `limit ${context.hub.powerLimitKw} kW`],
     ['Live charging', `${context.chargingQueue}`, context.sharedOnChargers !== undefined ? `${context.sharedOnChargers} shared on chargers` : 'live requests'],
     ...(context.holding ? [['Holding', `${Math.max(0, context.holding.usable - context.holding.occupied)} / ${context.holding.usable}`, 'free waiting places']] : []),
-    ['Shared EVs', `${context.availableSharedVehicles}`, 'available']
+    ['Shared EVs', `${context.availableSharedVehicles}`, context.bookableSharedVehicles !== undefined
+      ? `${context.bookableSharedVehicles} bookable (≥${context.minimumBatteryToBookPercent}%)` : 'available']
   ];
   return <div className="sim-snapshot">
     {tiles.map(([label, value, sub]) => <div key={label}><span>{label}</span><b>{value}</b><small>{sub}</small></div>)}
@@ -236,7 +277,10 @@ export default function Simulation({ user }) {
   const [hubs, setHubs] = useState([]);
   const [hubId, setHubId] = useState('');
   const [context, setContext] = useState(null);
-  const [scenarioType, setScenarioType] = useState('parking_surge');
+  const [scenarioType, setScenarioType] = useState('arrival_surge');
+  const [personalArrivals, setPersonalArrivals] = useState('3');
+  const [sharedReturns, setSharedReturns] = useState('0');
+  const [bookingRequests, setBookingRequests] = useState('5');
   const [label, setLabel] = useState('');
   const [demandDelta, setDemandDelta] = useState('2');
   const [outageDemand, setOutageDemand] = useState('10');
@@ -294,15 +338,19 @@ export default function Simulation({ user }) {
   const weightSum = weights.need + weights.urgency + weights.waiting;
   const outageInvalid = scenarioType === 'charger_outage' && outageChargerIds.length === 0;
   const weightsInvalid = isCharging(scenarioType) && weightSum !== 100;
+  const arrivalInvalid = scenarioType === 'arrival_surge' && (Number(personalArrivals) || 0) + (Number(sharedReturns) || 0) === 0;
 
   async function runScenario(event) {
     event.preventDefault(); setError(''); setSuccess('');
     if (outageInvalid) { setError('Choose at least one charger to put out of service in the scenario.'); return; }
     if (weightsInvalid) { setError('The three Scheduler weights must add up to 100%.'); return; }
+    if (arrivalInvalid) { setError('Enter at least one personal vehicle arriving to park or one shared vehicle returned to this Hub.'); return; }
     setBusy(true); setComparison(null);
     const body = { hubId, scenarioType };
     if (label.trim()) body.label = label.trim();
-    if (scenarioType !== 'charger_outage') body.demandDelta = Number(demandDelta);
+    if (['capacity_pressure', 'charging_demand'].includes(scenarioType)) body.demandDelta = Number(demandDelta);
+    if (scenarioType === 'arrival_surge') { body.personalArrivals = Number(personalArrivals) || 0; body.sharedReturns = Number(sharedReturns) || 0; }
+    if (scenarioType === 'booking_rush') body.bookingRequests = Number(bookingRequests);
     if (isParking(scenarioType)) body.slotType = slotType;
     if (scenarioType === 'capacity_pressure') body.startOccupancyPercent = Number(startOccupancyPercent);
     if (scenarioType === 'charger_outage') {
@@ -334,9 +382,19 @@ export default function Simulation({ user }) {
   // "Run again": copy a stored run's Hub, scenario and parameters into the form so only one value needs changing.
   function prefillFrom(run) {
     const p = run.parameters || {};
-    setScenarioType(run.scenario_type);
+    // Old runs are copied into the merged Arrival surge.
+    const legacy = run.scenario_type === 'parking_surge' || run.scenario_type === 'vehicle_imbalance';
+    setScenarioType(legacy ? 'arrival_surge' : run.scenario_type);
+    if (run.scenario_type === 'parking_surge') {
+      setPersonalArrivals(String(p.slotType === 'Shared' ? 0 : p.demandDelta ?? 0));
+      setSharedReturns(String(p.slotType === 'Shared' ? p.demandDelta ?? 0 : 0));
+    }
+    if (run.scenario_type === 'vehicle_imbalance') { setPersonalArrivals('0'); setSharedReturns(String(p.demandDelta ?? 0)); }
+    if (p.personalArrivals !== undefined) setPersonalArrivals(String(p.personalArrivals));
+    if (p.sharedReturns !== undefined) setSharedReturns(String(p.sharedReturns));
+    if (p.bookingRequests !== undefined) setBookingRequests(String(p.bookingRequests));
     setLabel(p.runName ? `${p.runName} (copy)` : '');
-    if (p.demandDelta !== undefined) (run.scenario_type === 'charger_outage' ? setOutageDemand : setDemandDelta)(String(p.demandDelta));
+    if (p.demandDelta !== undefined && !legacy) (run.scenario_type === 'charger_outage' ? setOutageDemand : setDemandDelta)(String(p.demandDelta));
     if (p.slotType) setSlotType(p.slotType);
     if (p.startOccupancyPercent !== undefined) setStartOccupancyPercent(p.startOccupancyPercent);
     if (p.urgentSharePercent !== undefined) setUrgentSharePercent(p.urgentSharePercent);
@@ -401,7 +459,16 @@ export default function Simulation({ user }) {
       if (!r.projectedChargingQueue) return { tone: 'neutral', text: 'No charging request to simulate — add charging demand.' };
       return { tone: 'normal', text: 'Every personal request is accepted and ready in time.' };
     }
+    if (latestRun.scenario_type === 'booking_rush') {
+      if (r.unservedBookings) return { tone: 'critical', text: `${r.unservedBookings} of ${r.bookingRequests} booking(s) would find no bookable vehicle.` };
+      if (r.vehicleAvailabilityLevel === 'Critical') return { tone: 'critical', text: 'Every booking is served, but no bookable vehicle would be left.' };
+      if (r.vehicleAvailabilityLevel === 'Warning') return { tone: 'warning', text: `Only ${r.projectedBookableSharedVehicles} bookable vehicle(s) would be left: shared vehicle shortage.` };
+      return { tone: 'normal', text: `Every booking is served; ${r.projectedBookableSharedVehicles} bookable vehicle(s) remain.` };
+    }
     const level = r.occupancyLevel;
+    if (latestRun.scenario_type === 'arrival_surge' && !r.unservedVehicles && r.sharedReserveBroken && level !== 'Critical') {
+      return { tone: 'warning', text: `Fewer Shared slots than the ${r.sharedReturnReserveSlots} kept for returns would stay free.` };
+    }
     if (r.unservedVehicles) return { tone: 'critical', text: `${r.unservedVehicles} vehicle(s) would find no free slot.` };
     return { tone: level === 'Critical' ? 'critical' : level === 'Warning' ? 'warning' : 'normal', text: `Occupancy stays ${level.toLowerCase()}.` };
   })();
@@ -435,8 +502,17 @@ export default function Simulation({ user }) {
               {scenarioType === 'capacity_pressure' && <label className="sim-field"><span>Hub starts at <b>{startOccupancyPercent}%</b> full</span>
                 <input type="range" min="50" max="100" step="5" value={startOccupancyPercent} onChange={e => setStartOccupancyPercent(Number(e.target.value))}/>
                 <small>Or fuller, if the Hub already is.</small></label>}
-              {scenarioType !== 'charger_outage' && <NumberField
-                label={isParking(scenarioType) ? 'Extra arriving vehicles' : scenarioType === 'charging_demand' ? 'Extra charging requests' : 'Extra shared vehicles at this Hub'}
+              {scenarioType === 'arrival_surge' && <>
+                <NumberField label="Personal vehicles arriving to park" value={personalArrivals} onChange={setPersonalArrivals} min={0} max={200}
+                  hint={context ? `${context.slots.Personal.free} Personal slot(s) free now. 0 = none.` : ''}/>
+                <NumberField label="Shared vehicles returned to this Hub" value={sharedReturns} onChange={setSharedReturns} min={0} max={200}
+                  hint={context ? `${context.slots.Shared.free} Shared slot(s) free now; ${context.returnReserveSlots ?? 0} should stay free for returns. 0 = none.` : ''}/>
+                {arrivalInvalid && <small className="sim-error-text">Enter at least one arriving or returned vehicle.</small>}
+              </>}
+              {scenarioType === 'booking_rush' && <NumberField label="Shared-vehicle bookings at this Hub" value={bookingRequests} onChange={setBookingRequests} min={1} max={200}
+                hint={context?.bookableSharedVehicles !== undefined ? `${context.bookableSharedVehicles} of ${context.sharedFleet} shared vehicle(s) can be booked now (Available, at least ${context.minimumBatteryToBookPercent}% battery).` : ''}/>}
+              {['capacity_pressure', 'charging_demand'].includes(scenarioType) && <NumberField
+                label={isParking(scenarioType) ? 'Extra arriving vehicles' : 'Extra charging requests'}
                 value={demandDelta} onChange={setDemandDelta} min={1} max={200}/>}
               {isParking(scenarioType) && <div className="sim-field"><span>Slot type under pressure</span>
                 <div className="sim-segment small">{['Personal', 'Shared'].map(t => <button type="button" key={t} className={slotType === t ? 'active' : ''} onClick={() => setSlotType(t)}>{t}</button>)}</div></div>}
@@ -468,7 +544,7 @@ export default function Simulation({ user }) {
 
           <div className="sim-run-bar">
             <input type="text" maxLength={80} value={label} onChange={e => setLabel(e.target.value)} placeholder="Run name (optional), e.g. Rush 20 · deadline first" aria-label="Run name"/>
-            <button className="button primary full" disabled={busy || !hubId || outageInvalid || weightsInvalid}>{busy ? 'Simulating…' : 'Run simulation'} <span>→</span></button>
+            <button className="button primary full" disabled={busy || !hubId || outageInvalid || weightsInvalid || arrivalInvalid}>{busy ? 'Simulating…' : 'Run simulation'} <span>→</span></button>
           </div>
         </form>
       </section>}
@@ -497,10 +573,20 @@ export default function Simulation({ user }) {
             </div>;
           })}</div>
 
-          {!isCharging(latestRun.scenario_type) && <OccupancyBar
-            current={affectedShared ? r.currentSharedSlotOccupancyPercent : r.currentPersonalSlotOccupancyPercent}
-            projected={affectedShared ? r.projectedSharedSlotOccupancyPercent : r.projectedPersonalSlotOccupancyPercent}
-            warning={r.warningPercent ?? 80} critical={r.criticalPercent ?? 95}/>}
+          {latestRun.scenario_type === 'arrival_surge' ? <>
+            {latestRun.parameters?.personalArrivals > 0 && <><div className="sim-bar-title">Personal slots</div><OccupancyBar
+              current={r.currentPersonalSlotOccupancyPercent} projected={r.projectedPersonalSlotOccupancyPercent}
+              warning={r.warningPercent ?? 80} critical={r.criticalPercent ?? 95}/></>}
+            {latestRun.parameters?.sharedReturns > 0 && <><div className="sim-bar-title">Shared slots</div><OccupancyBar
+              current={r.currentSharedSlotOccupancyPercent} projected={r.projectedSharedSlotOccupancyPercent}
+              warning={r.warningPercent ?? 80} critical={r.criticalPercent ?? 95}/></>}
+          </> : !isCharging(latestRun.scenario_type) && <>
+            {latestRun.scenario_type === 'booking_rush' && <div className="sim-bar-title">Shared slots (booked vehicles leave)</div>}
+            <OccupancyBar
+              current={affectedShared ? r.currentSharedSlotOccupancyPercent : r.currentPersonalSlotOccupancyPercent}
+              projected={affectedShared ? r.projectedSharedSlotOccupancyPercent : r.projectedPersonalSlotOccupancyPercent}
+              warning={r.warningPercent ?? 80} critical={r.criticalPercent ?? 95}/>
+          </>}
 
           {isCharging(latestRun.scenario_type) && r.weights && !r.usesConfiguredWeights && r.configuredWeightsLateVehicles !== undefined && <div className="sim-weight-compare">
             <div><span>Configured weights{configuredWeights ? ` ${configuredWeights.need}/${configuredWeights.urgency}/${configuredWeights.waiting}` : ''}</span><b>{r.configuredWeightsLateVehicles} late{r.configuredWeightsRefusedRequests ? ` · ${r.configuredWeightsRefusedRequests} refused` : ''}</b><small>avg wait {minutes(r.configuredWeightsAverageWaitMinutes)}</small></div>
@@ -515,15 +601,16 @@ export default function Simulation({ user }) {
           {baselineOld && latestRun.recommendations.some(rec => rec.status === 'Proposed') && <div className="feedback is-warning sim-inline-note">This run’s baseline is about {baselineAge} minutes old. Sending checks the current state anyway; consider running the situation again first.</div>}
           <div className="recommendation-list">{latestRun.recommendations.map(rec => {
             const needsTarget = rec.type === 'REDIRECT_USERS' || rec.type === 'REDISTRIBUTE_VEHICLES';
-            const noTarget = needsTarget && !rec.payload?.targetHubId;
+            // A redistribution needs both Hubs: booking rush may find no Hub that can give vehicles.
+            const noTarget = needsTarget && (!rec.payload?.targetHubId || (rec.type === 'REDISTRIBUTE_VEHICLES' && !rec.payload?.sourceHubId));
             return <div className="recommendation-card" key={rec.id}>
               <div className="recommendation-heading"><div><span className="rec-type">{rec.payload?.kind === 'scheduler_weights' ? 'SCHEDULER WEIGHTS' : rec.type.replaceAll('_', ' ')}</span><strong>{rec.title}</strong></div><StatusBadge value={rec.status}/></div>
               <p>{rec.description}</p><small>Expected benefit: {rec.projected_benefit}</small>
               {rec.status === 'Proposed' && canRun && <div className="button-row">
-                <button className="button small primary" disabled={noTarget} title={noTarget ? 'No Hub can receive vehicles or users in this scenario' : undefined} onClick={() => recommendationAction(rec.id, 'apply')}>Send to workflow</button>
+                <button className="button small primary" disabled={noTarget} title={noTarget ? 'No Hub can give or receive vehicles or users in this scenario' : undefined} onClick={() => recommendationAction(rec.id, 'apply')}>Send to workflow</button>
                 <button className="button small ghost" onClick={() => recommendationAction(rec.id, 'decline')}>Decline</button>
               </div>}
-              {rec.status === 'Proposed' && noTarget && <small className="sim-manual">Manual review needed: there is no destination Hub to send to a workflow.</small>}
+              {rec.status === 'Proposed' && noTarget && <small className="sim-manual">Manual review needed: there is no Hub to give or receive in this workflow.</small>}
             </div>;
           })}</div>
         </>}
@@ -540,7 +627,7 @@ export default function Simulation({ user }) {
       {tab === 'runs' && <>
         <div className="sim-runs-toolbar">
           <select value={filterHub} onChange={e => setFilterHub(e.target.value)} aria-label="Filter by Hub"><option value="">All Hubs</option>{hubs.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
-          <select value={filterScenario} onChange={e => setFilterScenario(e.target.value)} aria-label="Filter by situation"><option value="">All situations</option>{SCENARIOS.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
+          <select value={filterScenario} onChange={e => setFilterScenario(e.target.value)} aria-label="Filter by situation"><option value="">All situations</option>{[...SCENARIOS, ...LEGACY_SCENARIOS.filter(s => runs.some(run => run.scenario_type === s.id))].map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
           {canRun && <button className="button primary" disabled={selectedRunIds.length < 2} onClick={compareRuns}>Compare {selectedRunIds.length || ''} selected</button>}
           {canRun && selectedRunIds.length > 0 && <button type="button" className="button ghost" onClick={() => setSelectedRunIds([])}>Clear</button>}
         </div>
@@ -582,7 +669,7 @@ export default function Simulation({ user }) {
 
       {tab === 'handoffs' && (handoffs.length === 0 ? <EmptyState title="No recommendations sent" description="Sending a recommendation creates a pre-filled hand-off to its workflow."/> : <div className="handoff-list sim-handoffs">{handoffs.map(h => <div className="handoff-card" key={h.id}>
         <div className="handoff-head"><strong>{h.recommendation_title}</strong><StatusBadge value={h.status === 'Completed' ? 'Applied' : 'Sent for Execution'}/></div>
-        <span className="handoff-target">→ {h.target_workflow}{h.prefilled_payload?.targetHubName ? ` · target ${h.prefilled_payload.targetHubName}` : ''}</span>
+        <span className="handoff-target">→ {h.target_workflow}{h.prefilled_payload?.sourceHubName && h.prefilled_payload?.vehicleCount ? ` · ${h.prefilled_payload.vehicleCount} vehicle(s) from ${h.prefilled_payload.sourceHubName}` : ''}{h.prefilled_payload?.targetHubName ? ` · target ${h.prefilled_payload.targetHubName}` : ''}</span>
         <small>{new Date(h.created_at).toLocaleString()}</small>
         <p>{h.status === 'Pending' ? 'Waiting for the receiving workflow. The recommendation is not Applied yet.' : 'The receiving workflow was confirmed as completed.'}</p>
         {h.status === 'Pending' && canConfirm && <div className="sim-handoff-confirm">
