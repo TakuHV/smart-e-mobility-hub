@@ -1030,7 +1030,7 @@ test('BR-59: 5 active points suspend new bookings, parking and charging until en
   assert.equal(getViolationSummary(student.id).isSuspended, false);
 });
 
-test('UC-008 early check-in: a student who arrives before the start time can check in; the end time stays the same', () => {
+test('UC-008 early check-in: a student who arrives before the start time can check in; the booked length stays the same', () => {
   const student = addUser('Student');
   const hub = makeHub();                       // open 00:00-23:59
   const slot = addSlot(hub, 'Personal');
@@ -1044,7 +1044,9 @@ test('UC-008 early check-in: a student who arrives before the start time can che
   jump(10);                                    // 20 minutes early
   const arrived = arriveReservation({ user: student, reservationId: reservation.id });
   assert.equal(arrived.status, 'In Progress');
-  assert.equal(arrived.end_at, reservation.end_at, 'arriving early does not move the end time');
+  assert.equal(arrived.start_at, arrived.arrived_at, 'the period starts at check-in');
+  assert.equal(Date.parse(arrived.end_at) - Date.parse(arrived.start_at), 60 * 60000, 'booked 60 minutes, still 60 minutes');
+  assert.equal(Math.round((Date.parse(reservation.end_at) - Date.parse(arrived.end_at)) / 60000), 20, 'the end moves 20 minutes earlier, never later');
   assert.equal(row('SELECT status FROM parking_slots WHERE id=?', slot).status, 'Occupied');
   assert.equal(row('SELECT status FROM vehicles WHERE id=?', car.id).status, 'Parked');
   const audit = JSON.parse(row(`SELECT details_json FROM audit_logs WHERE entity_id=? AND action='PERSONAL_VEHICLE_ARRIVED'`, reservation.id).details_json);

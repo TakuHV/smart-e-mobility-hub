@@ -136,7 +136,7 @@ export default function ParkFlow({ onClose }) {
         {r.status === 'In Progress' && <div style={{ textAlign: 'center' }}><Countdown until={r.end_at} label="Time left" overLabel="over by" warnSeconds={600}/></div>}
         {/* "I have arrived" first, also before the start time (early check-in, UC-008). Cancel stays below and only before the start (BR-13). */}
         {r.status === 'Confirmed' && <button className="stu-btn" disabled={busy} onClick={() => act(r.id, 'arrive', 'Welcome! Your parking has started.')}>I have arrived</button>}
-        {r.status === 'Confirmed' && !started && <div className="stu-note" style={{ textAlign: 'center' }}>Already here? You can check in now. Your spot is kept until <b>{fmt(r.end_at)}</b>.</div>}
+        {r.status === 'Confirmed' && !started && <div className="stu-note" style={{ textAlign: 'center' }}>Already here? You can check in now. Your <b>{Math.round((Date.parse(r.end_at) - Date.parse(r.start_at)) / 60000)} min</b> start when you check in.</div>}
         {r.status === 'Confirmed' && !started && <button className="stu-btn danger" disabled={busy} onClick={() => act(r.id, 'cancel', 'Reservation cancelled.')}>Cancel reservation</button>}
         {r.status === 'In Progress' && <button className="stu-btn" disabled={busy} onClick={() => act(r.id, 'complete', 'Safe travels! The spot is free again.')}>I am leaving now</button>}
       </div>;

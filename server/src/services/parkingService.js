@@ -138,7 +138,8 @@ export function arriveReservation({ user, reservationId }) {
     const reservation = loadReservationForActor(user, reservationId, 'Only the reservation owner can check in.');
     requireValue(reservation.status === 'Confirmed', 409, 'Only a Confirmed parking reservation can be checked in.');
     // A student who arrives before the start time may check in early (UC-008): the slot has been Reserved for them since
-    // the booking, and the end time and the arrival hold stay as booked. Two conditions keep this safe:
+    // the booking. The whole period moves forward so the booked length stays the same (15 booked minutes = 15 minutes from
+    // check-in). The end only moves earlier, so it never overlaps a later reservation of the slot. Two conditions keep this safe:
     if (clockNow() < Date.parse(reservation.start_at)) {
       const hub = db.prepare('SELECT * FROM hubs WHERE id=?').get(reservation.hub_id);
       requireValue(hub?.status === 'Open' && inHubOperatingHours(hub, now), 409,
@@ -158,14 +159,21 @@ export function arriveReservation({ user, reservationId }) {
       graceElapsed = true;
       return; // commit the expiry
     }
-    const started = db.prepare(`UPDATE parking_reservations SET status='In Progress', arrived_at=? WHERE id=? AND status='Confirmed'`).run(now, reservationId);
+    const startMs = Date.parse(reservation.start_at);
+    const early = clockNow() < startMs;
+    const startAt = early ? now : reservation.start_at;
+    const endAt = early ? new Date(Date.parse(now) + (Date.parse(reservation.end_at) - startMs)).toISOString() : reservation.end_at;
+    const started = db.prepare(`UPDATE parking_reservations SET status='In Progress', arrived_at=?, start_at=?, end_at=? WHERE id=? AND status='Confirmed'`)
+      .run(now, startAt, endAt, reservationId);
     requireValue(started.changes === 1, 409, 'The reservation changed. Please reload and try again.');
     const slot = db.prepare(`UPDATE parking_slots SET status='Occupied', current_vehicle_id=?, updated_at=? WHERE id=? AND status='Reserved'`)
       .run(reservation.vehicle_id, now, reservation.slot_id);
     requireValue(slot.changes === 1, 409, 'The reserved slot is not available for this vehicle.');
     db.prepare(`UPDATE vehicles SET status='Parked', hub_id=?, updated_at=? WHERE id=?`).run(reservation.hub_id, now, reservation.vehicle_id);
-    const minutesEarly = Math.max(0, Math.round((Date.parse(reservation.start_at) - clockNow()) / 60000));
-    auditChange('ParkingReservation', reservationId, 'PERSONAL_VEHICLE_ARRIVED', { early: minutesEarly > 0, minutesEarly }, user.id);
+    const minutesEarly = Math.max(0, Math.round((startMs - Date.parse(now)) / 60000));
+    auditChange('ParkingReservation', reservationId, 'PERSONAL_VEHICLE_ARRIVED', early
+      ? { early: true, minutesEarly, bookedStartAt: reservation.start_at, bookedEndAt: reservation.end_at, startAt, endAt }
+      : { early: false, minutesEarly: 0 }, user.id);
   });
   requireValue(!graceElapsed, 409,
     `The ${config.parking.arrivalGraceMinutes}-minute arrival grace period has elapsed. The reservation is now Expired, the spot is released (BR-12).`);
