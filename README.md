@@ -1,9 +1,5 @@
 # Smart E-Mobility Hub — MVP
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/TakuHV/smart-e-mobility-hub)
-
-> **Run in the browser, no clone needed:** click the button above, wait 1–3 minutes while dependencies install, and the web app opens on port 5173. Log in with one of the demo accounts listed in this README.
-
 A student-level MVP built with **React + JavaScript + Node.js + Express + SQLite**. The MVP is based on the agreed requirements baseline and covers **all 25 use cases** of the baseline (**9 core** and **16 supporting**). Together they demonstrate the student, resource-management, operations, charging, administration and simulation workflows.
 
 ## MVP scope
@@ -260,7 +256,6 @@ The compare and apply endpoints implement UC-024 and UC-025.
 
 ```text
 smart-e-mobility-hub/
-├── .devcontainer/                 # GitHub Codespaces setup
 ├── client/
 │   ├── index.html
 │   ├── package.json
