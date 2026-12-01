@@ -278,20 +278,28 @@ smart-e-mobility-hub/
 │   ├── testSetup.js               # in-memory database for tests
 │   ├── src/
 │   │   ├── routes/                # auth, hubs, vehicles, parking, charging, simulation, redistribution, incidents,
-│   │   │                          # clock, notifications, admin
+│   │   │                          # clock, notifications, admin, qr
 │   │   ├── services/              # vehicle, parking, charging, hub, simulation, redistribution, userRedirect,
-│   │   │                          # incident, timer, notification, settings, admin, userAdmin, auth, demoReset, ...
+│   │   │                          # incident, timer, notification, settings, admin, userAdmin, auth, demoReset, qr, ...
 │   │   ├── middleware/
 │   │   ├── database/              # schema.sql, db.js (connection and migrations), seed.js
 │   │   ├── clock.js               # demo clock
 │   │   ├── config.js              # configuration loader
 │   │   └── app.js
-│   └── test/                      # features.test.js, mvp.test.js, helpers.js
+│   └── test/                      # features.test.js, mvp.test.js, routes.test.js, helpers.js
 ├── data/
 │   └── configuration.json
 ├── docs/
-│   ├── Submission1_v7.pdf
-│   ├── Submission1_v8.docx         # requirements aligned with the MVP
+│   ├── Submission1/
+│   │   ├── diagrams/               # Use_Case_Diagram.drawio (+ png/)
+│   │   └── word/                   # Submission1_v9.docx (current), Submission1_v8.docx
+│   ├── Submission2/
+│   │   ├── diagrams/               # Sequence_, Activity_, State_Machine_Diagrams.drawio (+ png/)
+│   │   └── word/                   # Submission2.docx
+│   ├── Submission3/
+│   │   ├── diagrams/               # Package_and_Component_, Class_Diagram_v2, Deployment_View.drawio (+ png/)
+│   │   ├── word/                   # Submission3.docx
+│   │   └── Method_Descriptions.md
 │   ├── Technical_Design_Document.pdf
 │   ├── Smart_Charging_Explain.docx
 │   ├── Test_Cases.docx

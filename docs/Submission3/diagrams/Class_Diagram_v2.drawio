@@ -32,10 +32,10 @@
           <mxGeometry height="160" width="270" y="26" as="geometry" />
         </mxCell>
         <mxCell id="Veh" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="Vehicle" vertex="1">
-          <mxGeometry height="171" width="270" x="380" y="340" as="geometry" />
+          <mxGeometry height="187" width="270" x="380" y="340" as="geometry" />
         </mxCell>
-        <mxCell id="Veh_b" parent="Veh" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ plate: string&lt;br&gt;+ vehicleType: VehicleType&lt;br&gt;+ connectorType: ConnectorType&lt;br&gt;+ kind: VehicleKind&lt;br&gt;+ batteryLevel: int (0..100)&lt;br&gt;+ status: VehicleStatus&lt;br&gt;+ nextRequiredUsageAt: datetime [0..1]&lt;br&gt;+ updatedAt: datetime" vertex="1">
-          <mxGeometry height="145" width="270" y="26" as="geometry" />
+        <mxCell id="Veh_b" parent="Veh" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ plate: string&lt;br&gt;+ vehicleType: VehicleType&lt;br&gt;+ connectorType: ConnectorType&lt;br&gt;+ kind: VehicleKind&lt;br&gt;+ batteryLevel: int (0..100)&lt;br&gt;+ status: VehicleStatus&lt;br&gt;+ nextRequiredUsageAt: datetime [0..1]&lt;br&gt;+ batteryMeasuredAt: datetime [0..1]&lt;br&gt;+ updatedAt: datetime" vertex="1">
+          <mxGeometry height="161" width="270" y="26" as="geometry" />
         </mxCell>
         <mxCell id="User" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="User" vertex="1">
           <mxGeometry height="111" width="270" x="380" y="700" as="geometry" />
@@ -44,10 +44,10 @@
           <mxGeometry height="85" width="270" y="26" as="geometry" />
         </mxCell>
         <mxCell id="Book" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="Booking" vertex="1">
-          <mxGeometry height="186" width="270" x="720" y="700" as="geometry" />
+          <mxGeometry height="218" width="270" x="720" y="700" as="geometry" />
         </mxCell>
-        <mxCell id="Book_b" parent="Book" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ hubId: string&lt;br&gt;+ status: BookingStatus&lt;br&gt;+ pickupDeadline: datetime&lt;br&gt;+ startedAt: datetime [0..1]&lt;br&gt;+ returnedAt: datetime [0..1]&lt;br&gt;+ startBattery: int [0..1]&lt;br&gt;+ overdueAt: datetime [0..1]&lt;br&gt;+ destinationHubId: string [0..1]&lt;br&gt;+ createdAt: datetime" vertex="1">
-          <mxGeometry height="160" width="270" y="26" as="geometry" />
+        <mxCell id="Book_b" parent="Book" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ hubId: string&lt;br&gt;+ status: BookingStatus&lt;br&gt;+ pickupDeadline: datetime&lt;br&gt;+ startedAt: datetime [0..1]&lt;br&gt;+ returnedAt: datetime [0..1]&lt;br&gt;+ startBattery: int [0..1]&lt;br&gt;+ overdueAt: datetime [0..1]&lt;br&gt;+ destinationHubId: string [0..1]&lt;br&gt;+ pickupFrom: datetime [0..1]&lt;br&gt;+ pickupSlotCode: string [0..1]&lt;br&gt;+ createdAt: datetime" vertex="1">
+          <mxGeometry height="192" width="270" y="26" as="geometry" />
         </mxCell>
         <mxCell id="RoleE" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;" value="&amp;laquo;enumeration&amp;raquo;&lt;br&gt;Role" vertex="1">
           <mxGeometry height="108" width="230" x="1061" y="70" as="geometry" />
@@ -121,7 +121,7 @@
         <mxCell id="RSE_b" parent="RSE" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="Confirmed&lt;br&gt;In Progress&lt;br&gt;Completed&lt;br&gt;Cancelled&lt;br&gt;Expired" vertex="1">
           <mxGeometry height="85" width="230" y="38" as="geometry" />
         </mxCell>
-        <mxCell id="nt" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="camelCase attributes map to the snake_case columns in server/src/database/schema.sql. Entities hold attributes only; behaviour lives in the services (Service Layer page). Booking.hubId, Booking.destinationHubId and ParkingReservation.hubId are foreign keys to Hub (lines omitted for readability)." vertex="1">
+        <mxCell id="nt" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="camelCase attributes map to the snake_case columns in server/src/database/schema.sql and the column additions in database/db.js. Entities hold attributes only; behaviour lives in the services (Service Layer page). Booking.hubId, Booking.destinationHubId and ParkingReservation.hubId are foreign keys to Hub (lines omitted for readability)." vertex="1">
           <mxGeometry height="70" width="560" x="40" y="934" as="geometry" />
         </mxCell>
         <mxCell id="a1" edge="1" parent="1" source="Hub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;strokeWidth=1.5;fontSize=11;labelBackgroundColor=default;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.606;entryDx=0;entryDy=0;" target="Slot" value="has">
@@ -280,7 +280,7 @@
         <mxCell id="CR" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="ChargingRequest" vertex="1">
           <mxGeometry height="276" width="270" x="239" y="239" as="geometry" />
         </mxCell>
-        <mxCell id="CR_b" parent="CR" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ requestType: ChargingRequestType&lt;br&gt;+ status: ChargingRequestStatus&lt;br&gt;+ batteryLevel: int&lt;br&gt;+ nextRequiredUsageAt: datetime [0..1]&lt;br&gt;+ registeredAt: datetime&lt;br&gt;+ assignedAt: datetime [0..1]&lt;br&gt;+ connectDeadline: datetime [0..1]&lt;br&gt;+ chargingStartedAt: datetime [0..1]&lt;br&gt;+ startBattery: int [0..1]&lt;br&gt;+ chargingCompletedAt: datetime [0..1]&lt;br&gt;+ overstayFlaggedAt: datetime [0..1]&lt;br&gt;+ estimatedStartAt: datetime [0..1]&lt;br&gt;+ availableFrom: datetime [0..1]&lt;br&gt;+ priorityScore: number&lt;br&gt;+ createdAt: datetime" vertex="1">
+        <mxCell id="CR_b" parent="CR" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ id: string&lt;br&gt;+ requestType: ChargingRequestType&lt;br&gt;+ status: ChargingRequestStatus&lt;br&gt;+ batteryLevel: int&lt;br&gt;+ nextRequiredUsageAt: datetime [0..1]&lt;br&gt;+ registeredAt: datetime&lt;br&gt;+ assignedAt: datetime [0..1]&lt;br&gt;+ connectDeadline: datetime [0..1]&lt;br&gt;+ chargingStartedAt: datetime [0..1]&lt;br&gt;+ startBattery: int [0..1]&lt;br&gt;+ chargingCompletedAt: datetime [0..1]&lt;br&gt;+ endBattery: int [0..1]&lt;br&gt;+ overstayFlaggedAt: datetime [0..1]&lt;br&gt;+ estimatedStartAt: datetime [0..1]&lt;br&gt;+ availableFrom: datetime [0..1]&lt;br&gt;+ vehicleReading: int [0..1]&lt;br&gt;+ priorityScore: number&lt;br&gt;+ createdAt: datetime" vertex="1">
           <mxGeometry height="250" width="270" y="26" as="geometry" />
         </mxCell>
         <mxCell id="MVR" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=26;html=1;whiteSpace=wrap;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=13;" value="MoveVehicleRequest" vertex="1">
@@ -894,7 +894,7 @@
         <mxCell id="t" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;rounded=0;fontSize=22;fontStyle=1" value="Class Diagram - Service Layer (server/src/services, modular monolith)" vertex="1">
           <mxGeometry height="30" width="1000" x="40" y="10" as="geometry" />
         </mxCell>
-        <mxCell id="Rt" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="Routers (server/src/routes/*.js, 11 routers)&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;adminRoutes, authRoutes, chargingRoutes, clockRoutes, hubRoutes, incidentRoutes, notificationRoutes, parkingRoutes, redistributionRoutes, simulationRoutes, vehicleRoutes. Routers call the services directly; there is no Controller, Repository or ORM layer. SQLite is accessed through database/db.js.&lt;/font&gt;" vertex="1">
+        <mxCell id="Rt" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="Routers (server/src/routes/*.js, 12 routers)&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;adminRoutes, authRoutes, chargingRoutes, clockRoutes, hubRoutes, incidentRoutes, notificationRoutes, parkingRoutes, qrRoutes, redistributionRoutes, simulationRoutes, vehicleRoutes. Routers call the services directly; there is no Controller, Repository or ORM layer. SQLite is accessed through database/db.js.&lt;/font&gt;" vertex="1">
           <mxGeometry height="130" width="513" x="40" y="60" as="geometry" />
         </mxCell>
         <mxCell id="Mw" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="middleware/requestContext.js&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;attachUser (header x-user-id), requireLogin, requireRoles, pick, asyncRoute&lt;/font&gt;" vertex="1">
@@ -939,7 +939,7 @@
         <mxCell id="Chg" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;chargingService (Smart Charging Scheduler)" vertex="1">
           <mxGeometry height="198" width="600" x="390" y="480" as="geometry" />
         </mxCell>
-        <mxCell id="Chg_b" parent="Chg" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ enqueueSharedVehicle()&amp;nbsp;&amp;nbsp;+ chargeMinutesNeeded()&amp;nbsp;&amp;nbsp;+ previewPersonalCharging()&lt;br&gt;+ calculatePriority()&amp;nbsp;&amp;nbsp;+ compareRanked()&amp;nbsp;&amp;nbsp;+ rankQueue()&lt;br&gt;+ settleBookedChargingVehicles()&amp;nbsp;&amp;nbsp;+ runScheduler()&amp;nbsp;&amp;nbsp;+ createPersonalChargingRequest()&lt;br&gt;+ releaseHolding()&amp;nbsp;&amp;nbsp;+ holdingArea()&amp;nbsp;&amp;nbsp;+ listChargingData()&lt;br&gt;+ connectPersonalVehicle()&amp;nbsp;&amp;nbsp;+ completeCharging()&amp;nbsp;&amp;nbsp;+ startMoveRequest()&lt;br&gt;+ completeMoveRequest()&amp;nbsp;&amp;nbsp;+ stopAutoMove()&amp;nbsp;&amp;nbsp;+ resumeAutoMove()&lt;br&gt;+ cancelMoveRequest()&amp;nbsp;&amp;nbsp;+ updateNextRequiredUsage()&amp;nbsp;&amp;nbsp;+ runMaintenance()&lt;br&gt;+ runMoveRequestTimers()&amp;nbsp;&amp;nbsp;+ runChargingTimers()&amp;nbsp;&amp;nbsp;+ handleChargerFailure()&lt;br&gt;+ restoreCharger()&amp;nbsp;&amp;nbsp;+ recentSchedulerRuns()&amp;nbsp;&amp;nbsp;+ setSimulatedSensorFeed()&lt;br&gt;+ isSimulatedSensorFeedEnabled()" vertex="1">
+        <mxCell id="Chg_b" parent="Chg" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ enqueueSharedVehicle()&amp;nbsp;&amp;nbsp;+ chargeMinutesNeeded()&amp;nbsp;&amp;nbsp;+ previewPersonalCharging()&lt;br&gt;+ calculatePriority()&amp;nbsp;&amp;nbsp;+ compareRanked()&amp;nbsp;&amp;nbsp;+ rankQueue()&lt;br&gt;+ settleBookedChargingVehicles()&amp;nbsp;&amp;nbsp;+ runScheduler()&amp;nbsp;&amp;nbsp;+ createPersonalChargingRequest()&lt;br&gt;+ releaseHolding()&amp;nbsp;&amp;nbsp;+ holdingArea()&amp;nbsp;&amp;nbsp;+ listChargingData()&lt;br&gt;+ connectPersonalVehicle()&amp;nbsp;&amp;nbsp;+ completeCharging()&amp;nbsp;&amp;nbsp;+ startMoveRequest()&lt;br&gt;+ completeMoveRequest()&amp;nbsp;&amp;nbsp;+ stopAutoMove()&amp;nbsp;&amp;nbsp;+ resumeAutoMove()&lt;br&gt;+ cancelMoveRequest()&amp;nbsp;&amp;nbsp;+ updateNextRequiredUsage()&amp;nbsp;&amp;nbsp;+ runMaintenance()&lt;br&gt;+ runMoveRequestTimers()&amp;nbsp;&amp;nbsp;+ runChargingTimers()&amp;nbsp;&amp;nbsp;+ handleChargerFailure()&lt;br&gt;+ restoreCharger()&amp;nbsp;&amp;nbsp;+ recentSchedulerRuns()&amp;nbsp;&amp;nbsp;+ setSimulatedSensorFeed()&lt;br&gt;+ isSimulatedSensorFeedEnabled()  + outranksEnough()" vertex="1">
           <mxGeometry height="160" width="880" y="38" as="geometry" />
         </mxCell>
         <mxCell id="Red" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;redistributionService" vertex="1">
@@ -978,6 +978,12 @@
         <mxCell id="Set_b" parent="Set" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ loadSavedSettings()&lt;br&gt;+ getSettings()&lt;br&gt;+ saveSettings()&lt;br&gt;+ resetSettings()&lt;br&gt;+ currentConfig()" vertex="1">
           <mxGeometry height="85" width="200" y="38" as="geometry" />
         </mxCell>
+        <mxCell id="Qr" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="«service»&lt;br&gt;qrService" vertex="1">
+          <mxGeometry height="199" width="200" x="153" y="945" as="geometry" />
+        </mxCell>
+        <mxCell id="Qr_b" parent="Qr" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ readQr()&lt;br&gt;+ requireScan()&lt;br&gt;+ checkScanSource()&lt;br&gt;+ checkPickupScan()&lt;br&gt;+ returnSlotFromScan()&lt;br&gt;+ checkArriveScan()&lt;br&gt;+ checkConnectScan()&lt;br&gt;+ checkMoveDoneScan()&lt;br&gt;+ listHubQrCodes()" vertex="1">
+          <mxGeometry height="161" width="200" y="38" as="geometry" />
+        </mxCell>
         <mxCell id="Tmr" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;timerService" vertex="1">
           <mxGeometry height="93" width="200" x="390" y="782" as="geometry" />
         </mxCell>
@@ -997,13 +1003,13 @@
           <mxGeometry height="85" width="290" y="38" as="geometry" />
         </mxCell>
         <mxCell id="Com" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;startSize=38;html=1;whiteSpace=wrap;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;" value="&amp;laquo;service&amp;raquo;&lt;br&gt;commonService" vertex="1">
-          <mxGeometry height="183" width="200" x="730" y="953" as="geometry" />
+          <mxGeometry height="199" width="200" x="730" y="953" as="geometry" />
         </mxCell>
-        <mxCell id="Com_b" parent="Com" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ requireRole()&lt;br&gt;+ requireValue()&lt;br&gt;+ parseJson()&lt;br&gt;+ isStudentSuspended()&lt;br&gt;+ addViolation()&lt;br&gt;+ getViolationSummary()&lt;br&gt;+ inHubOperatingHours()&lt;br&gt;+ overlap()&lt;br&gt;+ auditChange()" vertex="1">
-          <mxGeometry height="145" width="290" y="38" as="geometry" />
+        <mxCell id="Com_b" parent="Com" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=2;whiteSpace=wrap;fontSize=11;overflow=hidden;" value="+ requireRole()&lt;br&gt;+ requireValue()&lt;br&gt;+ parseJson()&lt;br&gt;+ isStudentSuspended()&lt;br&gt;+ addViolation()&lt;br&gt;+ getViolationSummary()&lt;br&gt;+ formatVnDateTime()&lt;br&gt;+ inHubOperatingHours()&lt;br&gt;+ overlap()&lt;br&gt;+ auditChange()" vertex="1">
+          <mxGeometry height="161" width="290" y="38" as="geometry" />
         </mxCell>
-        <mxCell id="nt" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="Every service except batteryModel uses commonService (role checks, audit log, violation points). notificationService is also called by vehicleService, incidentService, redistributionService and userRedirectService (arrows omitted). Only dependencies that exist as imports in the code are drawn. Known weakness: Hub &amp; Resource and Smart Charging depend on each other (hubService imports rankQueue)." vertex="1">
-          <mxGeometry height="127" width="477" x="999" y="991" as="geometry" />
+        <mxCell id="nt" parent="1" style="shape=note;strokeWidth=2;fontSize=12;size=20;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#666600;align=left;spacingLeft=12;verticalAlign=top;spacingTop=4;" value="Every service except batteryModel uses commonService (role checks, audit log, violation points). notificationService is also called by vehicleService, incidentService, redistributionService and userRedirectService (arrows omitted). Only dependencies that exist as imports in the code are drawn. Known weakness: Hub &amp; Resource and Smart Charging depend on each other (hubService imports rankQueue). qrService (QR check-in, BR-65) is called only by the routers, before the service call." vertex="1">
+          <mxGeometry height="143" width="477" x="999" y="991" as="geometry" />
         </mxCell>
         <mxCell id="s1" edge="1" parent="1" source="Veh" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=1.2;fontSize=10;labelBackgroundColor=default;exitX=1;exitY=0.85;exitDx=0;exitDy=0;entryX=0;entryY=0.1;entryDx=0;entryDy=0;" target="Chg" value="enqueueSharedVehicle,&lt;br&gt;settleBookedChargingVehicles">
           <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="372" y="359.3" /></Array></mxGeometry>
