@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { asyncRoute, requireLogin, pick } from '../middleware/requestContext.js';
+import { checkPickupScan, returnSlotFromScan } from '../services/qrService.js';
 import { listVehicles, createPersonalVehicle, listBookings, createBooking, pickupBooking, returnBooking, cancelBooking } from '../services/vehicleService.js';
 import { runScheduler } from '../services/chargingService.js';
 import { HttpError } from '../services/commonService.js';
@@ -25,13 +26,19 @@ router.post('/bookings', asyncRoute((req, res) => res.status(201).json({
   booking: createBooking({ ...pick(req.body, ['vehicleId', 'destinationHubId', 'pickupInMinutes']), user: req.user })
 })));
 
-router.post('/bookings/:bookingId/pickup', asyncRoute((req, res) => res.json({
-  booking: pickupBooking({ user: req.user, bookingId: req.params.bookingId })
-})));
+// A Student scans the QR code on the booked vehicle (qr in the body); staff do not scan.
+router.post('/bookings/:bookingId/pickup', asyncRoute((req, res) => {
+  checkPickupScan(req.user, req.params.bookingId, req.body?.qr);
+  res.json({ booking: pickupBooking({ user: req.user, bookingId: req.params.bookingId }) });
+}));
 
+// A Student returns by scanning the QR code of the free Shared slot where the vehicle is left.
 router.post('/bookings/:bookingId/return', asyncRoute((req, res) => {
+  const body = pick(req.body, ['returnSlotId', 'hubId', 'batteryLevel', 'problemNote']);
+  const scannedSlot = returnSlotFromScan(req.user, req.body?.qr, body.hubId);
+  if (scannedSlot) body.returnSlotId = scannedSlot;
   const result = returnBooking({
-    ...pick(req.body, ['returnSlotId', 'hubId', 'batteryLevel', 'problemNote']),
+    ...body,
     reportProblem: [true, 'true'].includes(req.body?.reportProblem),
     user: req.user,
     bookingId: req.params.bookingId

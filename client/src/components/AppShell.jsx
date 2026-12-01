@@ -8,6 +8,7 @@ const navItems = [
   { id: 'charging', label: 'Smart Charging', short: 'Charging', icon: '🔌', roles: ['Operator'] },
   { id: 'incidents', label: 'Incidents', short: 'Issues', icon: '⚠️', roles: ['Operator'] },
   { id: 'dispatch', label: 'Vehicle & User Redistribution', short: 'Dispatch', icon: '🚚', roles: ['Operator'] },
+  { id: 'qr', label: 'QR Codes', short: 'QR', icon: '🔳', roles: ['Operator','Admin'] },
   { id: 'simulation', label: 'What-if Simulation', short: 'Simulation', icon: '🧮', roles: ['Operator','Simulation Operator'] },
   { id: 'users', label: 'User Accounts', short: 'Users', icon: '👥', roles: ['Admin'] },
   { id: 'access', label: 'Roles & Access', short: 'Access', icon: '🔐', roles: ['Admin'] },

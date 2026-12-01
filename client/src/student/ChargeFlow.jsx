@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
+import ScanScreen, { ScanIcon } from './QrScan';
+import { qrText } from '../qr';
 import { virtualNow, useClockState, skipDemoSeconds } from '../clock';
 import { Countdown, ElapsedBar } from '../components/Timers';
 import { BackHeader, Battery, Choice, Chips, TimeFields, toInt, todayAt, clockText, useLoad, useAction, normalizeVnPlate } from './ui';
@@ -24,6 +26,7 @@ export default function ChargeFlow({ user, onClose }) {
   const [plate, setPlate] = useState('');
   const [warn, setWarn] = useState(null);   // result of the check before joining: this request would be class X
   const { busy, error, setError, run } = useAction();
+  const [scan, setScan] = useState(null);   // QR scan of the charger (connect, collect)
 
   const load = useLoad(async () => {
     try {
@@ -33,6 +36,7 @@ export default function ChargeFlow({ user, onClose }) {
   }, 8);
 
   if (!data) return <><BackHeader title="Charge my vehicle" onBack={onClose}/>{error ? <div className="stu-error">{error}</div> : <p>Loading…</p>}</>;
+  if (scan) return <ScanScreen scan={scan} onClose={() => setScan(null)} run={run} busy={busy} error={error} setError={setError}/>;
   const mineIds = new Set(data.vehicles.map(v => v.id));
   const active = data.requests.find(r => r.user_id === user.id && ['Queued', 'Assigned', 'Charging'].includes(r.status));
   const moves = data.moves.filter(m => mineIds.has(m.vehicle_id) && ['Requested', 'In Progress'].includes(m.status));
@@ -82,11 +86,21 @@ export default function ChargeFlow({ user, onClose }) {
         <p>{m.plate} · charger {m.charger_code} · {m.hub_name}</p>
         {m.direction === 'FROM_CHARGER' && m.destination !== 'Holding' && <p>Collect it within {data.grace} minutes of full charge, or it will be moved to the Holding area.</p>}
         {m.direction === 'FROM_CHARGER' && m.destination !== 'Holding' && <div style={{ textAlign: 'center' }}><Countdown until={new Date(Date.parse(m.requested_at) + data.grace * 60000).toISOString()} label="Collect within" overLabel="late by" warnSeconds={60}/></div>}</div>
-      {m.destination !== 'Holding' && <button className="stu-btn" disabled={busy} onClick={() => run(async () => {
+      {m.destination !== 'Holding' && m.direction === 'TO_CHARGER' && <button className="stu-btn" disabled={busy} onClick={() => run(async () => {
         if (m.status === 'Requested') await api(`/charging/move-requests/${m.id}/start`, { method: 'POST', body: {} });
         await api(`/charging/move-requests/${m.id}/done`, { method: 'POST', body: {} });
-        setMessage('Thank you! The charger is free for the next person.'); await load();
+        setMessage('Thank you! Now connect your vehicle.'); await load();
       })}>I have moved it</button>}
+      {m.destination !== 'Holding' && m.direction === 'FROM_CHARGER' && <button className="stu-btn" disabled={busy} onClick={() => setScan({
+        title: 'Collect your vehicle',
+        where: `The QR code is on charger ${m.charger_code} at ${m.hub_name}.`,
+        simulate: () => qrText('charger', m.charger_id),
+        submit: async qr => {
+          if (m.status === 'Requested') await api(`/charging/move-requests/${m.id}/start`, { method: 'POST', body: {} });
+          await api(`/charging/move-requests/${m.id}/done`, { method: 'POST', body: { qr } });
+          setMessage('Thank you! The charger is free for the next person.'); await load();
+        }
+      })}><ScanIcon/> I have collected it — scan the charger</button>}
     </div>)}
     {active && <div className="stu-card highlight">
       <div className="trip-big"><div className="emoji">{active.status === 'Charging' ? '⚡' : active.status === 'Assigned' ? '🔌' : '⏳'}</div>
@@ -100,7 +114,12 @@ export default function ChargeFlow({ user, onClose }) {
       </>}
       {active.status === 'Assigned' && <>
         {active.connect_deadline && <div style={{ textAlign: 'center' }}><Countdown until={active.connect_deadline} label="Connect within" overLabel="expired"/></div>}
-        <button className="stu-btn" disabled={busy} onClick={() => post(`/charging/requests/${active.id}/connect`, 'Connected. Charging has started.')}>I have connected my vehicle</button>
+        <button className="stu-btn" disabled={busy} onClick={() => setScan({
+          title: 'Connect your vehicle',
+          where: `The QR code is on charger ${active.charger_code} at ${active.hub_name}.`,
+          simulate: () => qrText('charger', active.charger_id),
+          submit: async qr => { await api(`/charging/requests/${active.id}/connect`, { method: 'POST', body: { qr } }); setMessage('Connected. Charging has started.'); await load(); }
+        })}><ScanIcon/> I have connected — scan the charger</button>
       </>}
       {active.status === 'Charging' && <>
         <Battery level={active.vehicle_battery ?? active.battery_level} charging={active.status === 'Charging'} label={`Battery (goal ${limits?.targetBatteryPercent ?? 100}%)`}/>

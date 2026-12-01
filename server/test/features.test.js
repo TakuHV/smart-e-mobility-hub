@@ -19,8 +19,52 @@ import { resetDemoData } from '../src/services/demoResetService.js';
 import { demoLogin, ensureDemoAccounts } from '../src/services/authService.js';
 import { reportIncident, acknowledgeIncident, resolveIncident, attentionItems } from '../src/services/incidentService.js';
 import { getViolationSummary, addViolation } from '../src/services/commonService.js';
+import { qrText, readQr, checkPickupScan, returnSlotFromScan, checkArriveScan, listHubQrCodes } from '../src/services/qrService.js';
 
 const fail = (fn, status) => assert.throws(fn, error => error.status === status, `expected HTTP ${status}`);
+
+/* ---------- QR codes on site: the student proves they are at the vehicle, slot or charger ---------- */
+test('QR scan: pickup needs the booked vehicle, return a Shared slot of the Hub, arrival the reserved slot; staff never scan', () => {
+  const student = addUser('Student');
+  const operator = addUser('Operator');
+  const hub = makeHub(), other = makeHub();
+  const slotA = addSlot(hub, 'Shared'), slotB = addSlot(hub, 'Shared');
+  const vehicle = addVehicle({ kind: 'shared', hubId: hub, battery: 90, slotId: slotA });
+  const otherVehicle = addVehicle({ kind: 'shared', hubId: hub, battery: 90, slotId: slotB });
+
+  assert.deepEqual(readQr(qrText('charger', 'c-1')), { kind: 'charger', id: 'c-1' });
+  fail(() => readQr('hello'), 400);
+  fail(() => readQr(''), 400);
+
+  const booking = createBooking({ user: student, vehicleId: vehicle.id });
+  fail(() => checkPickupScan(student, booking.id, undefined), 400);                          // no scan
+  fail(() => checkPickupScan(student, booking.id, qrText('vehicle', otherVehicle.id)), 400);  // the wrong vehicle
+  assert.throws(() => checkPickupScan(student, booking.id, qrText('vehicle', otherVehicle.id)), new RegExp(otherVehicle.plate));
+  checkPickupScan(student, booking.id, qrText('vehicle', vehicle.id));                       // the booked vehicle
+  checkPickupScan(operator, booking.id, undefined);                                          // staff do not scan
+  pickupBooking({ user: student, bookingId: booking.id });
+
+  const personal = addSlot(hub, 'Personal');
+  const farSlot = addSlot(other, 'Shared');
+  fail(() => returnSlotFromScan(student, qrText('slot', personal), hub), 400);   // not a Shared slot
+  fail(() => returnSlotFromScan(student, qrText('slot', farSlot), hub), 400);    // a slot of another Hub
+  fail(() => returnSlotFromScan(student, qrText('vehicle', vehicle.id), hub), 400);
+  assert.equal(returnSlotFromScan(operator, undefined, hub), undefined);
+  const scanned = returnSlotFromScan(student, qrText('slot', slotA), hub);
+  assert.equal(scanned, slotA);
+  returnBooking({ user: student, bookingId: booking.id, returnSlotId: scanned });
+  assert.equal(row('SELECT current_vehicle_id FROM parking_slots WHERE id=?', slotA).current_vehicle_id, vehicle.id);
+
+  const car = addVehicle({ kind: 'personal', hubId: hub, ownerId: student.id });
+  const reserved = addSlot(hub, 'Personal');
+  const reservation = createReservation({ user: student, vehicleId: car.id, hubId: hub, slotId: reserved, startAt: later(1), endAt: later(2) });
+  fail(() => checkArriveScan(student, reservation.id, qrText('slot', personal)), 400);
+  checkArriveScan(student, reservation.id, qrText('slot', reserved));
+
+  const codes = listHubQrCodes(hub);
+  assert.ok(codes.slots.some(c => c.qr === qrText('slot', reserved)));
+  assert.ok(codes.vehicles.some(c => c.qr === qrText('vehicle', vehicle.id)));
+});
 
 /* ---------- A booking remembers the Shared slot where the vehicle waits ---------- */
 test('A booking stores the Shared slot where the vehicle waits, so the student can find it', () => {

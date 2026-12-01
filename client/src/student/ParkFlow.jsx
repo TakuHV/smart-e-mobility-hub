@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, query } from '../api';
+import ScanScreen, { ScanIcon } from './QrScan';
+import { qrText } from '../qr';
 import { virtualNow, useNow } from '../clock';
 import { Countdown } from '../components/Timers';
 import { useClockState } from '../clock';
@@ -28,6 +30,7 @@ export default function ParkFlow({ onClose }) {
   const [plate, setPlate] = useState('');
   const [message, setMessage] = useState('');
   const { busy, error, setError, run } = useAction();
+  const [scan, setScan] = useState(null);   // QR scan of the reserved slot on arrival
 
   const load = useLoad(async () => {
     try {
@@ -69,6 +72,7 @@ export default function ParkFlow({ onClose }) {
   }, [step]);
 
   if (!data) return <><BackHeader title="Park my vehicle" onBack={onClose}/>{error ? <div className="stu-error">{error}</div> : <p>Loading…</p>}</>;
+  if (scan) return <ScanScreen scan={scan} onClose={() => setScan(null)} run={run} busy={busy} error={error} setError={setError}/>;
   const hubName = id => data.hubs.find(h => h.id === id)?.name || '';
   const active = data.reservations.filter(r => ['Confirmed', 'In Progress'].includes(r.status));
 
@@ -135,7 +139,12 @@ export default function ParkFlow({ onClose }) {
         {r.status === 'Confirmed' && <div style={{ textAlign: 'center' }}><Countdown until={started ? r.expires_at : r.start_at} label={started ? 'Arrive within' : 'Starts in'} overLabel="expired"/></div>}
         {r.status === 'In Progress' && <div style={{ textAlign: 'center' }}><Countdown until={r.end_at} label="Time left" overLabel="over by" warnSeconds={600}/></div>}
         {/* "I have arrived" first, also before the start time (early check-in, UC-008). Cancel stays below and only before the start (BR-13). */}
-        {r.status === 'Confirmed' && <button className="stu-btn" disabled={busy} onClick={() => act(r.id, 'arrive', 'Welcome! Your parking has started.')}>I have arrived</button>}
+        {r.status === 'Confirmed' && <button className="stu-btn" disabled={busy} onClick={() => setScan({
+          title: 'Arrive at your slot',
+          where: `The QR code is on slot ${r.slot_code} at ${r.hub_name}.`,
+          simulate: () => qrText('slot', r.slot_id),
+          submit: async qr => { await api(`/parking/reservations/${r.id}/arrive`, { method: 'POST', body: { qr } }); setMessage('Welcome! Your parking has started.'); await load(); }
+        })}><ScanIcon/> I have arrived — scan the slot</button>}
         {r.status === 'Confirmed' && !started && <div className="stu-note" style={{ textAlign: 'center' }}>Already here? You can check in now. Your <b>{Math.round((Date.parse(r.end_at) - Date.parse(r.start_at)) / 60000)} min</b> start when you check in.</div>}
         {r.status === 'Confirmed' && !started && <button className="stu-btn danger" disabled={busy} onClick={() => act(r.id, 'cancel', 'Reservation cancelled.')}>Cancel reservation</button>}
         {r.status === 'In Progress' && <button className="stu-btn" disabled={busy} onClick={() => act(r.id, 'complete', 'Safe travels! The spot is free again.')}>I am leaving now</button>}

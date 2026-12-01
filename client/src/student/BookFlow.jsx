@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
+import ScanScreen, { ScanIcon } from './QrScan';
+import { qrText } from '../qr';
 import { useClockState, useNow } from '../clock';
 import { Countdown, ElapsedBar } from '../components/Timers';
 import { BackHeader, Battery, Choice, HubBadge, Chips, useLoad, useAction, hubHint } from './ui';
@@ -25,6 +27,7 @@ export default function BookFlow({ onClose }) {
   const [done, setDone] = useState(null);
   const [redirects, setRedirects] = useState([]);
   const { busy, error, setError, run } = useAction();
+  const [scan, setScan] = useState(null);   // QR scan in progress (pickup or return)
 
   const load = useLoad(async () => {
     try {
@@ -35,6 +38,7 @@ export default function BookFlow({ onClose }) {
   }, 10);
 
   if (!data) return <><BackHeader title="Book a vehicle" onBack={onClose}/>{error ? <div className="stu-error">{error}</div> : <p>Loading…</p>}</>;
+  if (scan) return <ScanScreen scan={scan} onClose={() => setScan(null)} run={run} busy={busy} error={error} setError={setError}/>;
 
   const active = data.bookings.find(b => ['Confirmed', 'In Progress', 'Overdue'].includes(b.status));
   // A vehicle booked ahead may be collected earlier when the student is already at the Hub (the 15-minute hold still ends at pickup_deadline).
@@ -67,7 +71,12 @@ export default function BookFlow({ onClose }) {
       {active.destination_hub_name && <p>Going to: <b>{active.destination_hub_name}</b></p>}
     </div>
     {error && <div className="stu-error">{error}</div>}
-    <button className="stu-btn" disabled={busy} onClick={() => run(async () => { await api(`/vehicles/bookings/${active.id}/pickup`, { method: 'POST', body: {} }); await load(); })}>I have the vehicle — start trip</button>
+    <button className="stu-btn" disabled={busy} onClick={() => setScan({
+      title: 'Pick up your vehicle',
+      where: `The QR code is on vehicle ${active.plate}${active.pickup_slot_code ? ` in slot ${active.pickup_slot_code}` : ''} at ${active.hub_name}.`,
+      simulate: () => qrText('vehicle', active.vehicle_id),
+      submit: async qr => { await api(`/vehicles/bookings/${active.id}/pickup`, { method: 'POST', body: { qr } }); await load(); }
+    })}><ScanIcon/> Scan the vehicle to start the trip</button>
     <button className="stu-btn danger" disabled={busy} onClick={() => run(async () => { await api(`/vehicles/bookings/${active.id}/cancel`, { method: 'POST', body: {} }); await load(); })}>Cancel booking</button>
   </>;
 
@@ -90,10 +99,20 @@ export default function BookFlow({ onClose }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {error && <div className="stu-error">{error}</div>}
         {!active.destination_hub_id && <label>Where are you arriving?<select value={dest} onChange={e => setArriveHub(e.target.value)}><option value="">Choose a Hub</option>{openHubs.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label>}
-        <button className="stu-btn huge" disabled={busy || !dest} onClick={async () => {
-          const r = await run(() => api(`/vehicles/bookings/${active.id}/return`, { method: 'POST', body: { hubId: dest } }));
-          if (r) setDone({ hubName: hubName(dest), chargingQueued: r.chargingQueued });
-        }}>✔ I have arrived{dest ? ` at ${hubName(dest)}` : ''}</button>
+        <button className="stu-btn huge" disabled={busy || !dest} onClick={() => setScan({
+          title: 'Return the vehicle',
+          where: `Leave the vehicle in a free Shared slot at ${hubName(dest)} and scan the QR code on that slot.`,
+          // Demo: the first free Shared slot of the Hub stands for the slot the student parked in.
+          simulate: async () => {
+            const free = (await api(`/parking/slots?hubId=${encodeURIComponent(dest)}&slotType=Shared`)).slots.find(s => s.status === 'Available');
+            if (!free) throw new Error(`${hubName(dest)} has no free Shared slot right now.`);
+            return qrText('slot', free.id);
+          },
+          submit: async qr => {
+            const r = await api(`/vehicles/bookings/${active.id}/return`, { method: 'POST', body: { hubId: dest, qr } });
+            setDone({ hubName: hubName(dest), chargingQueued: r.chargingQueued });
+          }
+        })}>✔ I have arrived{dest ? ` at ${hubName(dest)}` : ''}</button>
         <button className="stu-btn ghost" onClick={onClose}>Back to home</button>
       </div>
     </div></div>;

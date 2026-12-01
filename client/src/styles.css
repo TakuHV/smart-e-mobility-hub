@@ -870,3 +870,15 @@ tr.main-account strong { color: var(--primary-strong); }
 .compact-stats .stat-label { font-size: 12px; }
 .compact-stats .stat-value { font-size: 20px; margin-top: 2px; }
 .compact-stats .stat-detail { font-size: 11.5px; margin-top: 1px; }
+
+/* QR Codes page (pages/QrCodes.jsx): cards to print and stick on site */
+.qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.qr-card { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; break-inside: avoid; }
+.qr-card figcaption { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.qr-card figcaption b { font-size: 15px; }
+.qr-card figcaption small { color: var(--muted); font-size: 11.5px; }
+@media print {
+  .sidebar, .topbar, .bottom-nav, .no-print, .section-header button, .clock-wrap { display: none !important; }
+  .qr-section { box-shadow: none !important; border: 0 !important; break-inside: auto; }
+  .qr-grid { grid-template-columns: repeat(4, 1fr); }
+}

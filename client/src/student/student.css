@@ -116,3 +116,18 @@
 .points-number.bad { color: var(--red, #b8312a); }
 .violation-item { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 1px solid var(--line, #e3e8ee); font-size: .9em; }
 .violation-item small { color: var(--muted, #6b7a89); }
+
+/* "Scan this QR Code to confirm" (student/QrScan.jsx) */
+.qr-scan { align-items: center; text-align: center; }
+.qr-viewfinder { position: relative; width: min(260px, 80%); aspect-ratio: 1; border-radius: 18px; background: #10202b; display: grid; place-items: center; overflow: hidden; color: #4f6a7c; font-size: 64px; }
+.qr-viewfinder video { width: 100%; height: 100%; object-fit: cover; }
+.qr-viewfinder .corner { position: absolute; width: 34px; height: 34px; border: 4px solid #fff; }
+.qr-viewfinder .corner.tl { top: 14px; left: 14px; border-right: 0; border-bottom: 0; border-radius: 8px 0 0 0; }
+.qr-viewfinder .corner.tr { top: 14px; right: 14px; border-left: 0; border-bottom: 0; border-radius: 0 8px 0 0; }
+.qr-viewfinder .corner.bl { bottom: 14px; left: 14px; border-right: 0; border-top: 0; border-radius: 0 0 0 8px; }
+.qr-viewfinder .corner.br { bottom: 14px; right: 14px; border-left: 0; border-top: 0; border-radius: 0 0 8px 0; }
+.stu-btn small { font-weight: 500; opacity: .8; }
+
+/* Scan icon (student/QrScan.jsx): sits on the text line inside buttons */
+.scan-icon { display: inline-block; vertical-align: -0.28em; margin-right: 6px; }
+.qr-viewfinder .scan-icon { margin: 0; color: #5d7a8d; }

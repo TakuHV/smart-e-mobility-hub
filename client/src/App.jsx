@@ -4,6 +4,7 @@ import HubDashboard from './pages/HubDashboard';
 import Charging from './pages/Charging';
 import Simulation from './pages/Simulation';
 import Dispatch from './pages/Dispatch';
+import QrCodes from './pages/QrCodes';
 import Incidents from './pages/Incidents';
 import Admin from './pages/Admin';
 import Users from './pages/Users';
@@ -58,6 +59,7 @@ export default function App() {
   switch (page) {
     case 'charging': content = <Charging user={user} />; break;
     case 'dispatch': content = <Dispatch user={user} />; break;
+    case 'qr': content = <QrCodes user={user} />; break;
     case 'incidents': content = <Incidents user={user} />; break;
     case 'admin': content = <Admin user={user} />; break;
     case 'users': content = <Users user={user} />; break;
