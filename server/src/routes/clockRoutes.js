@@ -23,7 +23,8 @@ const limits = () => ({
   maxSessionMinutes: config.charging.maxSessionMinutes,
   minimumBatteryToBookPercent: config.booking.minimumBatteryToBookPercent,
   pickupNoticePercent: config.charging.pickupNoticePercent,
-  pickupGraceMinutes: config.charging.pickupGraceMinutes
+  pickupGraceMinutes: config.charging.pickupGraceMinutes,
+  allowSimulatedScan: config.demoData.allowSimulatedScan
 });
 
 const snapshot = () => ({

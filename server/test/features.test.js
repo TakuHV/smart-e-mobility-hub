@@ -19,7 +19,7 @@ import { resetDemoData } from '../src/services/demoResetService.js';
 import { demoLogin, ensureDemoAccounts } from '../src/services/authService.js';
 import { reportIncident, acknowledgeIncident, resolveIncident, attentionItems } from '../src/services/incidentService.js';
 import { getViolationSummary, addViolation } from '../src/services/commonService.js';
-import { qrText, readQr, checkPickupScan, returnSlotFromScan, checkArriveScan, listHubQrCodes } from '../src/services/qrService.js';
+import { qrText, readQr, checkPickupScan, returnSlotFromScan, checkArriveScan, checkScanSource, listHubQrCodes } from '../src/services/qrService.js';
 
 const fail = (fn, status) => assert.throws(fn, error => error.status === status, `expected HTTP ${status}`);
 
@@ -64,6 +64,56 @@ test('QR scan: pickup needs the booked vehicle, return a Shared slot of the Hub,
   const codes = listHubQrCodes(hub);
   assert.ok(codes.slots.some(c => c.qr === qrText('slot', reserved)));
   assert.ok(codes.vehicles.some(c => c.qr === qrText('vehicle', vehicle.id)));
+});
+
+/* ---------- Real-world safeguards for students ---------- */
+test('At connection the charger reading replaces a typed battery level that is too far off, and the student is told', () => {
+  const student = addUser('Student');
+  const hub = makeHub();
+  addCharger(hub, 7.2);
+  const vehicle = addVehicle({ kind: 'personal', hubId: hub, ownerId: student.id, battery: 70 });
+  db.prepare('UPDATE vehicles SET battery_measured_at=? WHERE id=?').run(nowIso(), vehicle.id);   // 70% is a real reading
+  const request = createPersonalChargingRequest({ user: student, vehicleId: vehicle.id, hubId: hub, batteryLevel: 15, nextRequiredUsageAt: later(6) });
+  assert.equal(row('SELECT vehicle_reading FROM charging_requests WHERE id=?', request.id).vehicle_reading, 70);
+  const connected = connectPersonalVehicle({ user: student, requestId: request.id });
+  assert.deepEqual(connected.battery_check, { typed: 15, measured: 70, corrected: true });
+  assert.equal(row('SELECT battery_level FROM charging_requests WHERE id=?', request.id).battery_level, 70);
+  assert.equal(row('SELECT start_battery FROM charging_requests WHERE id=?', request.id).start_battery, 70);
+  assert.ok(notificationKinds(student.id).includes('battery_corrected'));
+
+  // A vehicle that only has a typed level (just added) is not corrected; within the tolerance nothing changes either.
+  const other = addUser('Student');
+  const fresh = addVehicle({ kind: 'personal', hubId: hub, ownerId: other.id, battery: 50 });
+  addCharger(hub, 7.2);
+  const second = createPersonalChargingRequest({ user: other, vehicleId: fresh.id, hubId: hub, batteryLevel: 20, nextRequiredUsageAt: later(6) });
+  assert.equal(connectPersonalVehicle({ user: other, requestId: second.id }).battery_check.corrected, false);
+});
+
+test('One charging request and one waiting parking reservation per student at a time', () => {
+  const student = addUser('Student');
+  const hub = makeHub();
+  addCharger(hub, 7.2); addCharger(hub, 7.2);
+  const first = addVehicle({ kind: 'personal', hubId: hub, ownerId: student.id, battery: 40 });
+  const second = addVehicle({ kind: 'personal', hubId: hub, ownerId: student.id, battery: 40 });
+  createPersonalChargingRequest({ user: student, vehicleId: first.id, hubId: hub, batteryLevel: 40, nextRequiredUsageAt: later(6) });
+  fail(() => createPersonalChargingRequest({ user: student, vehicleId: second.id, hubId: hub, batteryLevel: 40, nextRequiredUsageAt: later(6) }), 409);
+
+  const parker = addUser('Student');
+  const car = addVehicle({ kind: 'personal', hubId: hub, ownerId: parker.id });
+  const car2 = addVehicle({ kind: 'personal', hubId: hub, ownerId: parker.id });
+  const p1 = addSlot(hub, 'Personal'), p2 = addSlot(hub, 'Personal');
+  createReservation({ user: parker, vehicleId: car.id, hubId: hub, slotId: p1, startAt: later(1), endAt: later(2) });
+  fail(() => createReservation({ user: parker, vehicleId: car2.id, hubId: hub, slotId: p2, startAt: later(3), endAt: later(4) }), 409);
+});
+
+test('Simulated QR scans are refused when demoData.allowSimulatedScan is false', () => {
+  checkScanSource('simulated');            // allowed in the demo configuration
+  checkScanSource('camera');
+  config.demoData.allowSimulatedScan = false;
+  try {
+    fail(() => checkScanSource('simulated'), 403);
+    checkScanSource('camera');
+  } finally { config.demoData.allowSimulatedScan = true; }
 });
 
 /* ---------- A booking remembers the Shared slot where the vehicle waits ---------- */

@@ -32,7 +32,7 @@ router.post('/reservations', asyncRoute((req, res) => res.status(201).json({
 
 // A Student scans the QR code on the reserved Personal slot.
 router.post('/reservations/:reservationId/arrive', asyncRoute((req, res) => {
-  checkArriveScan(req.user, req.params.reservationId, req.body?.qr);
+  checkArriveScan(req.user, req.params.reservationId, req.body?.qr, req.body?.scanSource);
   res.json({ reservation: arriveReservation({ user: req.user, reservationId: req.params.reservationId }) });
 }));
 router.post('/reservations/:reservationId/complete', asyncRoute((req, res) => res.json(

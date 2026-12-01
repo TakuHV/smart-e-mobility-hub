@@ -467,11 +467,16 @@ export function createPersonalChargingRequest({ user, vehicleId, hubId, batteryL
     requireValue(!parkingConflict, 409, 'The charging period overlaps an active parking reservation for this vehicle (BR-24).');
     const active = db.prepare(`SELECT id FROM charging_requests WHERE vehicle_id=? AND status IN ('Queued','Assigned','Charging')`).get(vehicleId);
     requireValue(!active, 409, 'This vehicle already has an active charging request.');
+    // One charging request at a time per student, so nobody holds places in the queue for several vehicles.
+    const mine = db.prepare(`SELECT id FROM charging_requests WHERE user_id=? AND status IN ('Queued','Assigned','Charging')`).get(user.id);
+    requireValue(!mine, 409, 'You already have an active charging request. Finish or cancel it before registering another one.');
     const now = nowIso();
     db.prepare(`INSERT INTO charging_requests
       (id,user_id,vehicle_id,hub_id,request_type,status,battery_level,next_required_usage_at,registered_at,created_at,available_from)
       VALUES (?,?,?,?, 'personal','Queued',?,?,?,?,?)`)
       .run(id, user.id, vehicleId, hubId, battery, nextUse.toISOString(), availableFrom || now, now, availableFrom);
+    // Keep the last measured level (if any): the charger compares it with the typed level when the vehicle is connected.
+    if (vehicle.battery_measured_at) db.prepare('UPDATE charging_requests SET vehicle_reading=? WHERE id=?').run(Math.round(vehicle.battery_level), id);
     db.prepare(`UPDATE vehicles SET hub_id=?, battery_level=?, status='Needs Charging', next_required_usage_at=?, updated_at=? WHERE id=?`)
       .run(hubId, battery, nextUse.toISOString(), now, vehicleId);
     auditChange('ChargingRequest', id, 'PERSONAL_CHARGING_REQUEST_QUEUED', { battery, nextRequiredUsageAt: nextUse.toISOString() }, user.id);
@@ -588,14 +593,28 @@ export function connectPersonalVehicle({ user, requestId }) {
   requireValue(request.connect_deadline && clockNow() <= new Date(request.connect_deadline).getTime(), 409,
     'The 15-minute connection window has elapsed.');
   const now = nowIso();
+  // The charger reads the battery when the vehicle is connected. A typed level far from the reading (a student who typed
+  // a lower level to be served sooner, or a typing mistake) is replaced by the reading, and the student is told.
+  const tolerance = config.charging.batteryReportTolerancePercent;
+  const reading = request.vehicle_reading;
+  const corrected = reading !== null && reading !== undefined && Math.abs(reading - request.battery_level) > tolerance;
   transaction(() => {
+    if (corrected) {
+      db.prepare('UPDATE charging_requests SET battery_level=? WHERE id=?').run(reading, requestId);
+      db.prepare('UPDATE vehicles SET battery_level=? WHERE id=?').run(reading, request.vehicle_id);
+      auditChange('ChargingRequest', requestId, 'BATTERY_LEVEL_CORRECTED', { typed: request.battery_level, measured: reading }, 'system');
+      notify({ userId: user.id, kind: 'battery_corrected', entityType: 'ChargingRequest', entityId: requestId, severity: 'warning',
+        title: 'Battery level corrected', message: `The charger measured ${reading}%, but ${request.battery_level}% was entered. The charging request uses ${reading}%.` });
+    }
+    db.prepare('UPDATE vehicles SET battery_measured_at=? WHERE id=?').run(now, request.vehicle_id);
     db.prepare(`UPDATE charging_requests SET status='Charging', charging_started_at=?,
       start_battery=(SELECT battery_level FROM vehicles WHERE id=charging_requests.vehicle_id) WHERE id=?`).run(now, requestId);
     db.prepare(`UPDATE chargers SET status='Charging', updated_at=? WHERE id=?`).run(now, request.charger_id);
     db.prepare(`UPDATE vehicles SET status='Charging', updated_at=? WHERE id=?`).run(now, request.vehicle_id);
     auditChange('ChargingRequest', requestId, 'PERSONAL_VEHICLE_CONNECTED', { chargerId: request.charger_id }, user.id);
   });
-  return db.prepare('SELECT * FROM charging_requests WHERE id=?').get(requestId);
+  const result = db.prepare('SELECT * FROM charging_requests WHERE id=?').get(requestId);
+  return { ...result, battery_check: { typed: request.battery_level, measured: reading ?? null, corrected } };
 }
 
 export function completeCharging({ user, requestId, finalBatteryLevel = null }) {
@@ -628,7 +647,7 @@ function finishCharging({ request, battery, actorId, reason }) {
     if (updated.changes !== 1) return; // another cycle was faster
     db.prepare(`UPDATE chargers SET status='Awaiting Removal', updated_at=? WHERE id=?`).run(now, request.charger_id);
     const nextStatus = request.kind === 'shared' ? sharedStatus(request.vehicle_id, battery) : 'Charging';
-    db.prepare(`UPDATE vehicles SET battery_level=?, status=?, updated_at=? WHERE id=?`).run(battery, nextStatus, now, request.vehicle_id);
+    db.prepare(`UPDATE vehicles SET battery_level=?, status=?, updated_at=?, battery_measured_at=? WHERE id=?`).run(battery, nextStatus, now, now, request.vehicle_id);
     const moveId = makeId('move');
     db.prepare(`INSERT INTO move_vehicle_requests
       (id,charging_request_id,vehicle_id,charger_id,direction,status,requested_at,note,auto_send_at)
@@ -922,7 +941,7 @@ export function runChargingTimers(nowMs = clockNow()) {
     if (battery >= target) { sendPickupNotice(session, battery); finishCharging({ request: session, battery: target, actorId: 'system', reason: 'target reached' }); continue; }
     if (capMs !== null && elapsed >= capMs) { sendPickupNotice(session, battery); finishCharging({ request: session, battery, actorId: 'system', reason: 'maximum session length' }); continue; }
     if (battery !== session.vehicle_battery) {
-      db.prepare('UPDATE vehicles SET battery_level=?, updated_at=? WHERE id=?').run(battery, nowText, session.vehicle_id);
+      db.prepare('UPDATE vehicles SET battery_level=?, updated_at=?, battery_measured_at=? WHERE id=?').run(battery, nowText, nowText, session.vehicle_id);
       // A shared vehicle becomes bookable again when it reaches the minimum battery.
       if (session.kind === 'shared') db.prepare('UPDATE vehicles SET status=? WHERE id=?').run(sharedStatus(session.vehicle_id, battery), session.vehicle_id);
     }

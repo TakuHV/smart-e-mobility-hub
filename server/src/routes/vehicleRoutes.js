@@ -28,14 +28,14 @@ router.post('/bookings', asyncRoute((req, res) => res.status(201).json({
 
 // A Student scans the QR code on the booked vehicle (qr in the body); staff do not scan.
 router.post('/bookings/:bookingId/pickup', asyncRoute((req, res) => {
-  checkPickupScan(req.user, req.params.bookingId, req.body?.qr);
+  checkPickupScan(req.user, req.params.bookingId, req.body?.qr, req.body?.scanSource);
   res.json({ booking: pickupBooking({ user: req.user, bookingId: req.params.bookingId }) });
 }));
 
 // A Student returns by scanning the QR code of the free Shared slot where the vehicle is left.
 router.post('/bookings/:bookingId/return', asyncRoute((req, res) => {
   const body = pick(req.body, ['returnSlotId', 'hubId', 'batteryLevel', 'problemNote']);
-  const scannedSlot = returnSlotFromScan(req.user, req.body?.qr, body.hubId);
+  const scannedSlot = returnSlotFromScan(req.user, req.body?.qr, body.hubId, req.body?.scanSource);
   if (scannedSlot) body.returnSlotId = scannedSlot;
   const result = returnBooking({
     ...body,

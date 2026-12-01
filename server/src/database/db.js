@@ -57,7 +57,9 @@ for (const [table, column, definition] of [
   ['charging_requests', 'overstay_flagged_at', 'TEXT'],
   ['charging_requests', 'available_from', 'TEXT'],
   ['bookings', 'pickup_from', 'TEXT'],
-  ['bookings', 'pickup_slot_code', 'TEXT'],   // the Shared slot where the vehicle waits for its student
+  ['bookings', 'pickup_slot_code', 'TEXT'],
+  ['vehicles', 'battery_measured_at', 'TEXT'],          // when a charger or the vehicle last reported the level (NULL: only typed)
+  ['charging_requests', 'vehicle_reading', 'INTEGER'],  // last measured level when the student typed theirs (checked at connection)   // the Shared slot where the vehicle waits for its student
   ['move_vehicle_requests', 'auto_send_at', 'TEXT'],
   ['move_vehicle_requests', 'sent_at', 'TEXT'],
   ['move_vehicle_requests', 'destination', "TEXT NOT NULL DEFAULT 'Slot'"]

@@ -29,6 +29,7 @@ const defaults = {
     sharedStopPercent: 90,            // a shared vehicle stops here when someone is waiting; otherwise it goes on to the target
     sharedRestMinutes: 10,            // a shared vehicle at or above sharedMandatoryBelowPercent is not charged again this soon after it left a charger
     personalRequestsPerVehiclePerDay: 2,
+    batteryReportTolerancePercent: 10, // at connection the charger reads the battery; a typed level further off than this is corrected
     personalConnectWindowMinutes: 15,
     maxSessionMinutes: null,
     scheduler: {
@@ -54,7 +55,8 @@ const defaults = {
   },
   demoData: {
     seedHubPowerLimitsKw: { 'hub-central': 5, 'hub-engineering': 5, 'hub-library': 5 },
-    seedChargerPowerKw: 1
+    seedChargerPowerKw: 1,
+    allowSimulatedScan: true          // demo only: the student app may send a simulated QR scan; set false outside a demo
   }
 };
 
@@ -116,6 +118,8 @@ function validate(c) {
   if (c.charging.maxSessionMinutes !== null) number('charging.maxSessionMinutes', c.charging.maxSessionMinutes, { min: 1, max: 1440 });
   number('status.staleAfterMinutes', c.status.staleAfterMinutes, { min: 0, minExclusive: true });
   number('status.refreshIntervalSeconds', c.status.refreshIntervalSeconds, { min: 1 });
+  number('charging.batteryReportTolerancePercent', c.charging.batteryReportTolerancePercent, { min: 0, max: 100 });
+  if (typeof c.demoData.allowSimulatedScan !== 'boolean') problems.push('demoData.allowSimulatedScan must be true or false');
   number('demoData.seedChargerPowerKw', c.demoData.seedChargerPowerKw, { min: 0, minExclusive: true });
   for (const [hub, kw] of Object.entries(c.demoData.seedHubPowerLimitsKw)) number(`demoData.seedHubPowerLimitsKw.${hub}`, kw, { min: 0, minExclusive: true });
   return problems;

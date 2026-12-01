@@ -143,7 +143,7 @@ export default function ParkFlow({ onClose }) {
           title: 'Arrive at your slot',
           where: `The QR code is on slot ${r.slot_code} at ${r.hub_name}.`,
           simulate: () => qrText('slot', r.slot_id),
-          submit: async qr => { await api(`/parking/reservations/${r.id}/arrive`, { method: 'POST', body: { qr } }); setMessage('Welcome! Your parking has started.'); await load(); }
+          submit: async (qr, scanSource) => { await api(`/parking/reservations/${r.id}/arrive`, { method: 'POST', body: { qr, scanSource } }); setMessage('Welcome! Your parking has started.'); await load(); }
         })}><ScanIcon/> I have arrived — scan the slot</button>}
         {r.status === 'Confirmed' && !started && <div className="stu-note" style={{ textAlign: 'center' }}>Already here? You can check in now. Your <b>{Math.round((Date.parse(r.end_at) - Date.parse(r.start_at)) / 60000)} min</b> start when you check in.</div>}
         {r.status === 'Confirmed' && !started && <button className="stu-btn danger" disabled={busy} onClick={() => act(r.id, 'cancel', 'Reservation cancelled.')}>Cancel reservation</button>}

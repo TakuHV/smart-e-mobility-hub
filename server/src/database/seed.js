@@ -107,6 +107,8 @@ export function seedDatabase() {
       VALUES ('charge-seed-shared', NULL, ?, 'hub-engineering', 'shared_automatic', 'Queued', 16, NULL, ?, ?, ?)`)
       .run(`hub-engineering-V${SEED_SHARED_VEHICLES}`, now, now, now);
   });
+  // The battery levels of the demo vehicles count as measured (telemetry); a vehicle a student adds has only a typed level.
+  db.prepare('UPDATE vehicles SET battery_measured_at=?').run(now);
   return { seeded: true, hubs: 3, users: 9 };
 }
 

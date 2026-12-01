@@ -24,7 +24,7 @@ router.post('/requests', asyncRoute((req, res) => res.status(201).json({
 
 // A Student scans the QR code on the assigned charger.
 router.post('/requests/:requestId/connect', asyncRoute((req, res) => {
-  checkConnectScan(req.user, req.params.requestId, req.body?.qr);
+  checkConnectScan(req.user, req.params.requestId, req.body?.qr, req.body?.scanSource);
   res.json({ request: connectPersonalVehicle({ user: req.user, requestId: req.params.requestId }) });
 }));
 
@@ -54,7 +54,7 @@ router.post('/move-requests/:moveRequestId/start', asyncRoute((req, res) => res.
 })));
 // Collecting a personal vehicle from its charger: the Student scans the charger's QR code.
 router.post('/move-requests/:moveRequestId/done', asyncRoute((req, res) => {
-  checkMoveDoneScan(req.user, req.params.moveRequestId, req.body?.qr);
+  checkMoveDoneScan(req.user, req.params.moveRequestId, req.body?.qr, req.body?.scanSource);
   res.json({ moveRequest: completeMoveRequest({ user: req.user, moveRequestId: req.params.moveRequestId }) });
 }));
 router.post('/holding/:slotId/release', asyncRoute((req, res) => res.json(releaseHolding({ user: req.user, slotId: req.params.slotId }))));

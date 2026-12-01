@@ -92,6 +92,9 @@ export function createReservation({ user, vehicleId, hubId, slotId, startAt, end
       'The selected slot does not support this vehicle type (BR-41).');
     requireValue(slot.status === 'Available', 409, 'The selected parking slot is not available.');
     requireValue(!slotHasConflict(slotId, startIso, endIso), 409, 'The selected slot has a conflicting reservation (BR-08).');
+    // One reservation waiting for arrival per student, so nobody holds several slots "just in case".
+    const waiting = db.prepare(`SELECT id FROM parking_reservations WHERE user_id=? AND status='Confirmed'`).get(user.id);
+    requireValue(!waiting, 409, 'You already have a parking reservation waiting for your arrival. Use or cancel it first.');
     const vehicleConflict = db.prepare(`SELECT id FROM parking_reservations
       WHERE vehicle_id=? AND status IN ('Confirmed','In Progress') AND start_at < ? AND end_at > ?`).get(vehicleId, endIso, startIso);
     if (vehicleConflict) {

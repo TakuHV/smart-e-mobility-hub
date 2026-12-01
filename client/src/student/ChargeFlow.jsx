@@ -95,9 +95,9 @@ export default function ChargeFlow({ user, onClose }) {
         title: 'Collect your vehicle',
         where: `The QR code is on charger ${m.charger_code} at ${m.hub_name}.`,
         simulate: () => qrText('charger', m.charger_id),
-        submit: async qr => {
+        submit: async (qr, scanSource) => {
           if (m.status === 'Requested') await api(`/charging/move-requests/${m.id}/start`, { method: 'POST', body: {} });
-          await api(`/charging/move-requests/${m.id}/done`, { method: 'POST', body: { qr } });
+          await api(`/charging/move-requests/${m.id}/done`, { method: 'POST', body: { qr, scanSource } });
           setMessage('Thank you! The charger is free for the next person.'); await load();
         }
       })}><ScanIcon/> I have collected it — scan the charger</button>}
@@ -118,7 +118,14 @@ export default function ChargeFlow({ user, onClose }) {
           title: 'Connect your vehicle',
           where: `The QR code is on charger ${active.charger_code} at ${active.hub_name}.`,
           simulate: () => qrText('charger', active.charger_id),
-          submit: async qr => { await api(`/charging/requests/${active.id}/connect`, { method: 'POST', body: { qr } }); setMessage('Connected. Charging has started.'); await load(); }
+          submit: async (qr, scanSource) => {
+            const { request } = await api(`/charging/requests/${active.id}/connect`, { method: 'POST', body: { qr, scanSource } });
+            const check = request?.battery_check;
+            setMessage(check?.corrected
+              ? `Connected. The charger measured ${check.measured}% (you entered ${check.typed}%), so your request now uses ${check.measured}%.`
+              : 'Connected. Charging has started.');
+            await load();
+          }
         })}><ScanIcon/> I have connected — scan the charger</button>
       </>}
       {active.status === 'Charging' && <>

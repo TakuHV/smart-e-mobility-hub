@@ -25,7 +25,7 @@
     "sharedMandatoryBelowPercent": 60,
     "sharedStopPercent": 90,
     "sharedRestMinutes": 10,
-    "personalRequestsPerVehiclePerDay": 2,
+    "personalRequestsPerVehiclePerDay": 2, "batteryReportTolerancePercent": 10,
     "personalConnectWindowMinutes": 15,
     "scheduler": {
       "weights": { "need": 0.5, "urgency": 0.3, "waiting": 0.2 },
@@ -45,6 +45,7 @@
   "demoData": {
     "note": "Seed values for the classroom demonstration; they are not approved operating parameters. All three Hubs have the same 5 kW limit for five 1 kW chargers, so all chargers run together in normal operation; the limit only binds in a what-if run (for example a power outage with a smaller backup supply).",
     "seedHubPowerLimitsKw": { "hub-central": 5, "hub-engineering": 5, "hub-library": 5 },
-    "seedChargerPowerKw": 1
+    "seedChargerPowerKw": 1,
+    "allowSimulatedScan": true
   }
 }

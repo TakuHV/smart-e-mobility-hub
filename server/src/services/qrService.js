@@ -1,5 +1,6 @@
 import { db } from '../database/db.js';
 import { HttpError, requireValue } from './commonService.js';
+import { config } from '../config.js';
 
 /*
  * QR codes on site (demo of a real deployment): every shared vehicle, parking slot and charger carries a QR code with the
@@ -39,19 +40,27 @@ export function requireScan(text, kind, expectedId) {
   }
 }
 
+// The demo app can send a simulated scan (scanSource 'simulated'). Outside a demo set demoData.allowSimulatedScan to false:
+// then only a scan from the camera is accepted. (A real deployment would also use signed, changing codes; see README.)
+export function checkScanSource(source) {
+  requireValue(source !== 'simulated' || config.demoData.allowSimulatedScan, 403, 'Simulated scans are turned off. Scan the real QR code with the camera.');
+}
+
 const isStudent = user => user?.role === 'Student';
 
 // Book a vehicle: picking up the booked shared vehicle.
-export function checkPickupScan(user, bookingId, text) {
+export function checkPickupScan(user, bookingId, text, source) {
   if (!isStudent(user)) return;
+  checkScanSource(source);
   const booking = db.prepare('SELECT vehicle_id FROM bookings WHERE id=?').get(bookingId);
   if (booking) requireScan(text, 'vehicle', booking.vehicle_id);
 }
 
 // Book a vehicle: returning it. The student leaves it in any free Shared slot and scans that slot; the slot id is used for
 // the return (returnBooking then checks that the slot is a free Shared slot). With hubId the slot must be in that Hub.
-export function returnSlotFromScan(user, text, hubId) {
+export function returnSlotFromScan(user, text, hubId, source) {
   if (!isStudent(user)) return undefined;
+  checkScanSource(source);
   const code = readQr(text);
   requireValue(code.kind === 'slot', 400, `This QR code is for ${describe(code.kind, code.id)}. Scan the QR code on a free Shared slot.`);
   const slot = db.prepare(`SELECT s.slot_type, s.hub_id, h.name AS hub_name FROM parking_slots s JOIN hubs h ON h.id=s.hub_id WHERE s.id=?`).get(code.id);
@@ -65,23 +74,26 @@ export function returnSlotFromScan(user, text, hubId) {
 }
 
 // Park my vehicle: arriving at the reserved Personal slot.
-export function checkArriveScan(user, reservationId, text) {
+export function checkArriveScan(user, reservationId, text, source) {
   if (!isStudent(user)) return;
+  checkScanSource(source);
   const reservation = db.prepare('SELECT slot_id FROM parking_reservations WHERE id=?').get(reservationId);
   if (reservation) requireScan(text, 'slot', reservation.slot_id);
 }
 
 // Charge my vehicle: the vehicle is connected to the assigned charger.
-export function checkConnectScan(user, requestId, text) {
+export function checkConnectScan(user, requestId, text, source) {
   if (!isStudent(user)) return;
+  checkScanSource(source);
   const request = db.prepare('SELECT charger_id FROM charging_requests WHERE id=?').get(requestId);
   if (request?.charger_id) requireScan(text, 'charger', request.charger_id);
 }
 
 // Charge my vehicle: the owner collects the vehicle from the charger (FROM_CHARGER, not the Holding area). Bringing the
 // vehicle to the charger needs no scan: the connection step right after it scans the charger.
-export function checkMoveDoneScan(user, moveRequestId, text) {
+export function checkMoveDoneScan(user, moveRequestId, text, source) {
   if (!isStudent(user)) return;
+  checkScanSource(source);
   const move = db.prepare('SELECT direction, destination, charger_id FROM move_vehicle_requests WHERE id=?').get(moveRequestId);
   if (move && move.direction === 'FROM_CHARGER' && move.destination !== 'Holding') requireScan(text, 'charger', move.charger_id);
 }

@@ -75,7 +75,7 @@ export default function BookFlow({ onClose }) {
       title: 'Pick up your vehicle',
       where: `The QR code is on vehicle ${active.plate}${active.pickup_slot_code ? ` in slot ${active.pickup_slot_code}` : ''} at ${active.hub_name}.`,
       simulate: () => qrText('vehicle', active.vehicle_id),
-      submit: async qr => { await api(`/vehicles/bookings/${active.id}/pickup`, { method: 'POST', body: { qr } }); await load(); }
+      submit: async (qr, scanSource) => { await api(`/vehicles/bookings/${active.id}/pickup`, { method: 'POST', body: { qr, scanSource } }); await load(); }
     })}><ScanIcon/> Scan the vehicle to start the trip</button>
     <button className="stu-btn danger" disabled={busy} onClick={() => run(async () => { await api(`/vehicles/bookings/${active.id}/cancel`, { method: 'POST', body: {} }); await load(); })}>Cancel booking</button>
   </>;
@@ -108,8 +108,8 @@ export default function BookFlow({ onClose }) {
             if (!free) throw new Error(`${hubName(dest)} has no free Shared slot right now.`);
             return qrText('slot', free.id);
           },
-          submit: async qr => {
-            const r = await api(`/vehicles/bookings/${active.id}/return`, { method: 'POST', body: { hubId: dest, qr } });
+          submit: async (qr, scanSource) => {
+            const r = await api(`/vehicles/bookings/${active.id}/return`, { method: 'POST', body: { hubId: dest, qr, scanSource } });
             setDone({ hubName: hubName(dest), chargingQueued: r.chargingQueued });
           }
         })}>✔ I have arrived{dest ? ` at ${hubName(dest)}` : ''}</button>
