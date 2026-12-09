@@ -5,10 +5,9 @@ import { qrText } from '../qr';
 import { virtualNow, useNow } from '../clock';
 import { Countdown } from '../components/Timers';
 import { useClockState } from '../clock';
-import { BackHeader, Choice, Chips, TimeFields, toInt, useLoad, useAction, hubHint, normalizeVnPlate } from './ui';
+import { BackHeader, Choice, ClockWheel, fiveMinuteTimes, pickTime, TimeFields, toInt, useLoad, useAction, hubHint, normalizeVnPlate } from './ui';
 
 const pad2 = n => String(n).padStart(2, '0');
-const ARRIVE = [{ value: 0, label: 'Now' }, { value: 5, label: 'In 5 min' }, { value: 15, label: 'In 15 min' }, { value: 30, label: 'In 30 min' }];
 const fmt = v => new Date(v).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 export default function ParkFlow({ onClose }) {
@@ -21,8 +20,8 @@ export default function ParkFlow({ onClose }) {
   const [step, setStep] = useState(1);
   const [vehicleId, setVehicleId] = useState('');
   const [hubId, setHubId] = useState('');
-  // Arrival is one of four quick choices (minutes from now); the length of the stay is typed as hours + minutes.
-  const [arrChoice, setArrChoice] = useState(0);
+  // Arrival is a clock time chosen on the time wheel (0 = now); the length of the stay is typed as hours + minutes.
+  const [arrAt, setArrAt] = useState(0);
   const [lenH, setLenH] = useState('2');
   const [lenM, setLenM] = useState('0');
   const [slot, setSlot] = useState(null);
@@ -40,6 +39,13 @@ export default function ParkFlow({ onClose }) {
   }, 10);
 
   const vehicle = data?.vehicles.find(v => v.id === vehicleId);
+  // Arrival times on the wheel: from now until 15 minutes before the Hub closes today (the shortest stay is 15 minutes).
+  const arrivalTimes = nowMs => {
+    const closing = data?.hubs.find(h => h.id === hubId)?.close_time;
+    let last = nowMs + 24 * 3600000;
+    if (closing) { const [ch, cm] = closing.split(':').map(Number); const d = new Date(nowMs); d.setHours(ch, cm, 0, 0); last = d.getTime() - 15 * 60000; }
+    return fiveMinuteTimes(nowMs + 2 * 60000, last);
+  };
   // "Now" starts in 2 minutes, so the spot is not already late when it is created.
   const typed = () => {
     const lh = toInt(lenH || '0'), lm = toInt(lenM || '0');
@@ -47,7 +53,9 @@ export default function ParkFlow({ onClose }) {
     const stay = lh * 60 + lm;
     if (stay < 15) return { error: 'Please stay at least 15 minutes.' };
     if (stay > maxStayHours * 60) return { error: `You can park for at most ${maxStayHours} hours at a time.` };
-    const start = virtualNow() + Math.max(arrChoice, 2) * 60000;
+    const nowMs = virtualNow();
+    const chosen = pickTime(arrivalTimes(nowMs), arrAt);
+    const start = chosen || nowMs + 2 * 60000;
     const end = start + stay * 60000;
     // The stay must end before the Hub closes (the same day).
     const closing = data?.hubs.find(h => h.id === hubId)?.close_time;
@@ -66,7 +74,7 @@ export default function ParkFlow({ onClose }) {
     if (step !== 4 || !vehicle || !hubId || !fixed) return;
     setSlot(null);
     api(`/parking/slots${query({ slotType: 'Personal', hubId, vehicleType: vehicle.vehicle_type, ...fixed })}`)
-      .then(r => setSlot(r.slots.find(s => s.status === 'Available' && s.available_for_period !== false && s.fits_vehicle !== false) || false))
+      .then(r => setSlot(r.slots.find(s => s.available_for_period !== false && s.fits_vehicle !== false) || false))
       .catch(e => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
@@ -108,7 +116,7 @@ export default function ParkFlow({ onClose }) {
       </div>}
       {step === 3 && (() => { const t = typed(); return <>
         <div className="stu-card"><b>What time do you arrive?</b>
-          <Chips value={arrChoice} options={ARRIVE} onChange={setArrChoice}/></div>
+          <ClockWheel times={arrivalTimes(now)} value={pickTime(arrivalTimes(now), arrAt)} onChange={setArrAt} label="Arrival time"/></div>
         <div className="stu-card"><b>How long will you stay?</b> <small>(at most {maxStayHours} hours, and before the Hub closes)</small><TimeFields hour={lenH} minute={lenM} onHour={setLenH} onMinute={setLenM} maxHour={maxStayHours} hourLabel="hours" minuteLabel="minutes"/></div>
         {t.error && <div className="stu-error">{t.error}</div>}
         <button className="stu-btn" disabled={!!t.error} onClick={() => { setFixed(period()); setStep(4); }}>Next</button>

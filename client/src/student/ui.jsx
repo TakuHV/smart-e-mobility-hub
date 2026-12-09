@@ -54,6 +54,86 @@ export function TimeFields({ hour, minute, onHour, onMinute, maxHour = 23, hourL
       onChange={e => onMinute(digits(e.target.value, 59))} onBlur={pad(minute, onMinute)} onFocus={e => e.target.select()}/><small>{minuteLabel}</small></label>
   </div>;
 }
+
+/*
+ * Time wheel: the student scrolls to the clock time they want (hour column and minute column, like a phone alarm).
+ * `times` is the list of times that may be chosen (ms, every 5 minutes, see fiveMinuteTimes); value 0 means "Now"
+ * when allowNow is set. Only valid times are shown, so the student cannot pick a time the server would refuse.
+ */
+const STEP_MS = 5 * 60000;
+const pad2 = n => String(n).padStart(2, '0');
+// Every 5-minute mark of the clock after `fromMs` and up to `toMs`.
+export function fiveMinuteTimes(fromMs, toMs) {
+  const out = [];
+  for (let t = Math.floor(fromMs / STEP_MS) * STEP_MS + STEP_MS; t <= toMs; t += STEP_MS) out.push(t);
+  return out;
+}
+// The time actually chosen: a time that has passed becomes "Now" (or the first time), and a value between marks
+// moves to the next mark. Pages use this both to show and to send the choice.
+export function pickTime(times, value, allowNow = true) {
+  if (allowNow && (!value || !times.length || value < times[0])) return 0;
+  if (!times.length) return 0;
+  if (!value || value < times[0]) return times[0];
+  return times.find(t => t >= value) ?? times[times.length - 1];
+}
+// Whole minutes from now until the chosen time (0 for "Now"), rounded up so the server never sees a time in the past.
+export const minutesUntil = (chosen, nowMs) => (chosen ? Math.max(0, Math.ceil((chosen - nowMs) / 60000)) : 0);
+
+const ROW = 44;
+function WheelColumn({ items, index, onIndex, label }) {
+  const ref = useRef(null);
+  const timer = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && Math.round(el.scrollTop / ROW) !== index) el.scrollTo({ top: index * ROW });
+  }, [index, items.length]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const settle = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const el = ref.current;
+      if (!el) return;
+      const i = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / ROW)));
+      if (i !== index) onIndex(i);
+    }, 120);
+  };
+  const key = e => {
+    if (e.key === 'ArrowDown' && index < items.length - 1) { e.preventDefault(); onIndex(index + 1); }
+    if (e.key === 'ArrowUp' && index > 0) { e.preventDefault(); onIndex(index - 1); }
+  };
+  return <div className="wheel-col" ref={ref} onScroll={settle} role="listbox" aria-label={label} tabIndex={0} onKeyDown={key}>
+    <div className="wheel-pad"/>
+    {items.map((it, i) => <div key={it.key} role="option" aria-selected={i === index} className={`wheel-item ${i === index ? 'on' : ''}`} onClick={() => onIndex(i)}>{it.label}</div>)}
+    <div className="wheel-pad"/>
+  </div>;
+}
+
+export function ClockWheel({ times, value, onChange, allowNow = true, nowLabel = 'Now', label = 'time' }) {
+  const chosen = pickTime(times, value, allowNow);
+  const hourKey = t => { const d = new Date(t); return `${d.toDateString()} ${d.getHours()}`; };
+  const hours = [];
+  for (const t of times) if (!hours.length || hours[hours.length - 1].key !== hourKey(t)) hours.push({ key: hourKey(t), label: pad2(new Date(t).getHours()), first: t });
+  const hourItems = (allowNow ? [{ key: 'now', label: nowLabel }] : []).concat(hours);
+  const hourIndex = chosen === 0 ? 0 : hourItems.findIndex(h => h.key === hourKey(chosen));
+  const inHour = chosen === 0 ? [] : times.filter(t => hourKey(t) === hourKey(chosen));
+  const minuteItems = chosen === 0 ? [{ key: 'none', label: '––' }] : inHour.map(t => ({ key: String(t), label: pad2(new Date(t).getMinutes()) }));
+  const minuteIndex = chosen === 0 ? 0 : Math.max(0, inHour.indexOf(chosen));
+  const setHour = i => {
+    const h = hourItems[i];
+    if (h.key === 'now') return onChange(0);
+    // keep the same minute when that hour has it, otherwise take the first time of the hour
+    const minute = chosen ? new Date(chosen).getMinutes() : -1;
+    onChange(times.find(t => hourKey(t) === h.key && new Date(t).getMinutes() === minute) ?? h.first);
+  };
+  const setMinute = i => { if (chosen !== 0 && inHour[i] !== undefined) onChange(inHour[i]); };
+  if (!times.length && !allowNow) return <div className="stu-note">No time is available.</div>;
+  return <div className="wheel" aria-label={label}>
+    <WheelColumn items={hourItems} index={Math.max(0, hourIndex)} onIndex={setHour} label={`${label}: hour`}/>
+    <span className="wheel-sep">:</span>
+    <WheelColumn items={minuteItems} index={minuteIndex} onIndex={setMinute} label={`${label}: minute`}/>
+  </div>;
+}
+
 // Today at hour:minute on the (demo) clock, in the device's local time.
 export const todayAt = (nowMs, hour, minute) => { const d = new Date(nowMs); d.setHours(hour, minute, 0, 0); return d.getTime(); };
 export const clockText = ms => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });

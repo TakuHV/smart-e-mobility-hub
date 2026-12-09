@@ -1,9 +1,9 @@
 import { db, transaction, makeId, nowIso } from '../database/db.js';
-import { requireValue, requireRole, auditChange, parseJson } from './commonService.js';
+import { requireValue, requireRole, auditChange, parseJson, restingVehicleStatus } from './commonService.js';
 import { config } from '../config.js';
 import { enqueueSharedVehicle, runScheduler } from './chargingService.js';
 import { notifyOperators } from './notificationService.js';
-import { completeHandoff } from './simulationService.js';
+import { completeHandoff, closeHandoff, validateRecommendationNow } from './simulationService.js';
 
 /*
  * UC-018 Coordinate Vehicle Redistribution (MVP).
@@ -144,37 +144,73 @@ export function completeTask({ user, taskId }) {
       .run(task.vehicle_id, now, task.to_slot_id).changes === 1, 409, 'The kept destination slot is no longer reserved. Cancel and create the task again.');
     const vehicle = db.prepare('SELECT battery_level FROM vehicles WHERE id=?').get(task.vehicle_id);
     const low = vehicle.battery_level < config.booking.minimumBatteryToBookPercent;
-    db.prepare(`UPDATE vehicles SET hub_id=?, status=?, updated_at=? WHERE id=?`).run(task.to_hub_id, low ? 'Needs Charging' : 'Available', now, task.vehicle_id);
+    db.prepare(`UPDATE vehicles SET hub_id=?, status=?, updated_at=? WHERE id=?`).run(task.to_hub_id, restingVehicleStatus(vehicle.battery_level), now, task.vehicle_id);
     if (low) enqueueSharedVehicle(task.vehicle_id, task.to_hub_id);
     db.prepare(`UPDATE redistribution_tasks SET status='Done', completed_at=?, assigned_to=COALESCE(assigned_to,?) WHERE id=?`).run(now, user.id, taskId);
     auditChange('RedistributionTask', taskId, 'REDISTRIBUTION_DONE', { toHubId: task.to_hub_id }, user.id);
-    if (task.handoff_id) {
-      const open = db.prepare(`SELECT COUNT(*) AS n FROM redistribution_tasks WHERE handoff_id=? AND status IN ('Requested','In Progress')`).get(task.handoff_id).n;
-      if (open === 0) handoffToConfirm = task.handoff_id;
-    }
+    handoffToConfirm = task.handoff_id;
   });
-  // The simulation hand-off is confirmed once every task made from it is done (UC-018 -> UC-024).
-  if (handoffToConfirm) {
-    try { completeHandoff({ user, handoffId: handoffToConfirm, completionNote: 'All vehicle moves of this recommendation are done.' }); }
-    catch (error) { console.error('Hand-off could not be confirmed automatically:', error.message); }
-  }
+  // The simulation hand-off gets its outcome once every task made from it is closed (UC-018 -> UC-025).
+  settleHandoff(user, handoffToConfirm);
   runScheduler(toHubId, user.id);
   return db.prepare('SELECT * FROM redistribution_tasks WHERE id=?').get(taskId);
 }
 
-export function cancelTask({ user, taskId }) {
+/*
+ * Cancels a task. Before departure (Requested) the vehicle simply stays where it is. On the way (In Progress) the move
+ * cannot be finished, and the Operator records what happened (feedback 13 on Submission #3):
+ *  - outcome 'returned': the vehicle came back to its source Hub and takes a free Shared slot there;
+ *  - outcome 'vehicle_fault': the vehicle broke down; it is Out of Service at its source Hub and an incident is opened.
+ * In both cases the slot kept at the destination is released at once.
+ */
+export function cancelTask({ user, taskId, outcome = 'returned', note = '' }) {
   ops(user);
+  let handoffId = null;
   transaction(() => {
     const now = nowIso();
     const task = db.prepare('SELECT * FROM redistribution_tasks WHERE id=?').get(taskId);
     requireValue(task, 404, 'Redistribution task not found.');
-    requireValue(task.status === 'Requested', 409, 'A task can be cancelled only before the vehicle leaves.');
+    requireValue(['Requested', 'In Progress'].includes(task.status), 409, 'Only an open task can be cancelled.');
+    requireValue(['returned', 'vehicle_fault'].includes(outcome), 400, 'outcome must be returned or vehicle_fault.');
+    handoffId = task.handoff_id;
     db.prepare(`UPDATE redistribution_tasks SET status='Cancelled', completed_at=? WHERE id=?`).run(now, taskId);
     db.prepare(`UPDATE parking_slots SET status='Available', updated_at=? WHERE id=? AND status='Reserved' AND current_vehicle_id IS NULL`).run(now, task.to_slot_id);
-    db.prepare(`UPDATE vehicles SET status='Available', updated_at=? WHERE id=? AND status='In Transfer'`).run(now, task.vehicle_id);
-    auditChange('RedistributionTask', taskId, 'REDISTRIBUTION_CANCELLED', {}, user.id);
+    if (task.status === 'Requested') {
+      db.prepare(`UPDATE vehicles SET status='Available', updated_at=? WHERE id=? AND status='In Transfer'`).run(now, task.vehicle_id);
+    } else if (outcome === 'returned') {
+      // The vehicle left its Shared slot when the task started: it needs a free Shared slot at the source Hub again.
+      const slots = db.prepare(`SELECT id FROM parking_slots WHERE hub_id=? AND slot_type='Shared' AND status='Available'
+        ORDER BY CASE WHEN id=? THEN 0 ELSE 1 END, code LIMIT 1`).all(task.from_hub_id, task.from_slot_id ?? '');
+      requireValue(slots.length === 1, 409, 'The source Hub has no free Shared slot. Record a vehicle fault or complete the move instead.');
+      db.prepare(`UPDATE parking_slots SET status='Occupied', current_vehicle_id=?, updated_at=? WHERE id=?`).run(task.vehicle_id, now, slots[0].id);
+      const vehicle = db.prepare('SELECT battery_level FROM vehicles WHERE id=?').get(task.vehicle_id);
+      db.prepare(`UPDATE vehicles SET hub_id=?, status=?, updated_at=? WHERE id=?`).run(task.from_hub_id, restingVehicleStatus(vehicle.battery_level), now, task.vehicle_id);
+    } else {
+      db.prepare(`UPDATE vehicles SET hub_id=?, status='Out of Service', updated_at=? WHERE id=?`).run(task.from_hub_id, now, task.vehicle_id);
+      const incidentId = makeId('incident');
+      db.prepare(`INSERT INTO incidents (id,hub_id,vehicle_id,summary,status,created_at,category,severity,source,reported_by,updated_at)
+        VALUES (?,?,?,?,'Open',?, 'Vehicle fault','High','operator',?,?)`)
+        .run(incidentId, task.from_hub_id, task.vehicle_id, String(note || 'The vehicle broke down during a redistribution move.').trim().slice(0, 500), now, user.id, now);
+      auditChange('Incident', incidentId, 'INCIDENT_OPENED', { vehicleId: task.vehicle_id, source: 'redistribution', taskId }, user.id);
+    }
+    auditChange('RedistributionTask', taskId, 'REDISTRIBUTION_CANCELLED', { wasStatus: task.status, outcome: task.status === 'Requested' ? 'not started' : outcome }, user.id);
   });
+  settleHandoff(user, handoffId);
   return db.prepare('SELECT * FROM redistribution_tasks WHERE id=?').get(taskId);
+}
+
+// When every task made from a simulation hand-off is closed, the hand-off gets its outcome (feedback 14):
+// all Done = Completed; some Done = Partly Completed; none Done = Failed.
+function settleHandoff(user, handoffId) {
+  if (!handoffId) return;
+  const counts = db.prepare(`SELECT SUM(status IN ('Requested','In Progress')) AS open, SUM(status='Done') AS done, COUNT(*) AS total
+    FROM redistribution_tasks WHERE handoff_id=?`).get(handoffId);
+  if (!counts.total || counts.open > 0) return;
+  try {
+    if (counts.done === counts.total) completeHandoff({ user, handoffId, completionNote: 'All vehicle moves of this recommendation are done.' });
+    else closeHandoff({ user, handoffId, outcome: counts.done > 0 ? 'Partly Completed' : 'Failed',
+      note: `${counts.done} of ${counts.total} vehicle moves were done; the others were cancelled.` });
+  } catch (error) { console.error('Hand-off outcome could not be recorded automatically:', error.message); }
 }
 
 // Turns a simulation recommendation (REDISTRIBUTE_VEHICLES) into tasks: the best-charged Available vehicles of the source Hub go to the target Hub.
@@ -186,6 +222,10 @@ export function planFromHandoff({ user, handoffId }) {
   const existing = db.prepare(`SELECT COUNT(*) AS n FROM redistribution_tasks WHERE handoff_id=? AND status<>'Cancelled'`).get(handoffId).n;
   requireValue(existing === 0, 409, 'Tasks were already created for this recommendation.');
   const payload = parseJson(handoff.prefilled_payload_json);
+  // Re-check against the live state at the moment the tasks are created, not only when the recommendation was sent
+  // (feedback 14): the network may have changed in between. The hand-off stays Pending; the Operator can close it as Failed.
+  const reason = validateRecommendationNow(handoff.type, payload);
+  requireValue(!reason, 409, `${reason} Close the hand-off as Failed or ask for a new simulation run.`);
   const count = Math.max(1, Number(payload.vehicleCount) || 1);
   const candidates = db.prepare(`SELECT id FROM vehicles WHERE hub_id=? AND kind='shared' AND status='Available' AND battery_level>=? ORDER BY battery_level DESC LIMIT ?`)
     .all(payload.sourceHubId, config.booking.minimumBatteryToBookPercent, count);

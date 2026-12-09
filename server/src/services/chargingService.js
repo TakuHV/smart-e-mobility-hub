@@ -1,9 +1,14 @@
 import { db, transaction, makeId, nowIso } from '../database/db.js';
 import { config } from '../config.js';
-import { HttpError, requireValue, getViolationSummary, auditChange, addViolation, inHubOperatingHours } from './commonService.js';
+import { HttpError, requireValue, getViolationSummary, auditChange, addViolation, inHubOperatingHours, restingVehicleStatus } from './commonService.js';
 import { now as clockNow } from '../clock.js';
 import { notify, notifyOperators } from './notificationService.js';
 import { chargedBattery, minutesToReach } from './batteryModel.js';
+import { chargeMinutesNeeded, calculatePriority, compareRanked, rankQueue } from './chargingPriority.js';
+
+// Priority and queue ranking live in chargingPriority.js (read-only queries), so Hub views can show the queue without
+// depending on this service. They are re-exported here for the existing callers.
+export { chargeMinutesNeeded, calculatePriority, compareRanked, rankQueue };
 
 const MIN = 60000;
 
@@ -12,7 +17,7 @@ const MIN = 60000;
 const sharedStatus = (vehicleId, battery) => {
   const current = db.prepare('SELECT status FROM vehicles WHERE id=?').get(vehicleId)?.status;
   if (['Reserved', 'In Use', 'Out of Service', 'In Transfer'].includes(current)) return current;
-  return battery >= config.booking.minimumBatteryToBookPercent ? 'Available' : 'Needs Charging';
+  return restingVehicleStatus(battery);
 };
 // Move Vehicle Requests are sent by themselves after a short countdown; an Operator can stop the countdown.
 const autoSendAt = () => new Date(clockNow() + config.charging.moveAutoSendSeconds * 1000).toISOString();
@@ -87,9 +92,6 @@ export function enqueueSharedVehicle(vehicleId, hubId) {
  * A vehicle that needs 3 hours of charging and is due in 3 hours is therefore more urgent than one that needs 20 minutes
  * and is due in 1 hour. slack <= 0 means the vehicle cannot be ready in time any more: it goes to class H and is charged first.
  */
-export function chargeMinutesNeeded(battery, vehicleType) {
-  return minutesToReach(config.charging.targetBatteryPercent, Number(battery), config.demoData.seedChargerPowerKw, vehicleType);
-}
 
 // Shown to the student before a personal request is confirmed: would it be class X (cannot be ready in time)?
 // It uses the same calculation as the Scheduler and suggests the earliest time that is realistic.
@@ -120,46 +122,8 @@ export function previewPersonalCharging({ vehicleId, hubId, batteryLevel, nextRe
   };
 }
 
-// `weights` defaults to the configured Scheduler weights; the What-if Simulation passes other weights to compare them (UC-023).
-export function calculatePriority(request, nowMs = clockNow(), weights = SCHED.weights) {
-  const battery = Number(request.battery_level);
-  const hasUsageTime = Boolean(request.next_required_usage_at);
-  const minutesToUse = hasUsageTime ? (Date.parse(request.next_required_usage_at) - nowMs) / 60000 : null;
-  const slack = hasUsageTime ? minutesToUse - chargeMinutesNeeded(battery, request.vehicle_type) : null;
-  const minutesWaited = Math.max(0, (nowMs - Date.parse(request.registered_at)) / 60000);
 
-  const need = 100 - battery;
-  const urgency = hasUsageTime
-    ? 100 * Math.min(1, Math.max(0, 1 - Math.max(0, slack) / SCHED.urgencyHorizonMinutes))
-    : 0;
-  const waiting = Math.min(100, minutesWaited / SCHED.waitingDivisorMinutes);
-  const w = weights;
-  const score = w.need * need + w.urgency * urgency + w.waiting * waiting;
 
-  const lowBattery = battery < SCHED.classH.batteryBelowPercent;
-  const unsavable = !lowBattery && hasUsageTime && battery < config.charging.targetBatteryPercent && slack < SCHED.hopelessSlackMinutes;
-  const isClassH = !unsavable && (lowBattery
-    || (hasUsageTime && slack <= SCHED.classH.slackWithinMinutes && battery < config.charging.targetBatteryPercent));
-  // tier 0 = class H (can still be saved), 1 = class L, 2 = class X (cannot be ready in time any more: it goes behind the others)
-  const cls = unsavable ? 'X' : isClassH ? 'H' : 'L';
-  return { cls, tier: unsavable ? 2 : isClassH ? 0 : 1, score, components: { need, urgency, waiting, slack } };
-}
-
-// Class H first, then by score (high to low).
-// OD-2/OD-1: the last key is a deterministic TECHNICAL tie-break (vehicle id), not a business rule and not arrival order.
-export function compareRanked(a, b) {
-  if (a.tier !== b.tier) return a.tier - b.tier;
-  if (b.score !== a.score) return b.score - a.score;
-  return String(a.vehicle_id).localeCompare(String(b.vehicle_id));
-}
-
-// One ranking used by BOTH the scheduler and the queue-time estimate.
-export function rankQueue(hubId, nowMs = clockNow()) {
-  const queue = db.prepare(`SELECT r.*, v.connector_type, v.vehicle_type, v.plate, v.kind, v.status AS vehicle_status
-    FROM charging_requests r JOIN vehicles v ON v.id=r.vehicle_id
-    WHERE r.hub_id=? AND r.status='Queued' AND (r.available_from IS NULL OR r.available_from<=?)`).all(hubId, new Date(nowMs).toISOString());
-  return queue.map(r => ({ ...r, ...calculatePriority(r, nowMs) })).sort(compareRanked);
-}
 
 /*
  * Estimated start time (BR-43): follows the same ranking as the scheduler. Each charger becomes free when its running
@@ -755,7 +719,7 @@ function applyMoveDone(move, actorId, now) {
           title: 'Vehicle moved to Holding', message: `${move.plate} was moved to Holding slot ${holdingSlot.code} because it was not collected in time. Ask the Operator to release it.` });
       } else {
         const keep = db.prepare('SELECT status FROM vehicles WHERE id=?').get(move.vehicle_id).status === 'Reserved';
-        db.prepare(`UPDATE vehicles SET status=?, updated_at=? WHERE id=?`).run(keep ? 'Reserved' : (lowBattery ? 'Needs Charging' : 'Available'), now, move.vehicle_id);
+        db.prepare(`UPDATE vehicles SET status=?, updated_at=? WHERE id=?`).run(keep ? 'Reserved' : restingVehicleStatus(after.battery_level), now, move.vehicle_id);
       }
       if (lowBattery && move.kind === 'shared') {
         const chargerHub = db.prepare('SELECT hub_id FROM chargers WHERE id=?').get(move.charger_id);
@@ -831,7 +795,8 @@ export function runMaintenance() {
   transaction(() => {
     const bookings = db.prepare(`SELECT * FROM bookings WHERE status='Confirmed' AND pickup_deadline<=?`).all(now);
     for (const b of bookings) {
-      db.prepare(`UPDATE bookings SET status='Expired' WHERE id=?`).run(b.id);
+      // Conditional: a booking picked up in the same cycle is In Progress and is never expired (feedback 8).
+      if (db.prepare(`UPDATE bookings SET status='Expired' WHERE id=? AND status='Confirmed'`).run(b.id).changes !== 1) continue;
       db.prepare(`UPDATE vehicles SET status='Available', updated_at=? WHERE id=? AND status='Reserved'`).run(now, b.vehicle_id);
       addViolation(b.user_id, 1, `Shared vehicle was not collected within the ${config.booking.pickupHoldMinutes}-minute pickup hold.`, 'booking', b.id);
       auditChange('Booking', b.id, 'BOOKING_EXPIRED', {}, 'system');
@@ -841,9 +806,11 @@ export function runMaintenance() {
     }
     const parks = db.prepare(`SELECT * FROM parking_reservations WHERE status='Confirmed' AND expires_at<=?`).all(now);
     for (const p of parks) {
-      db.prepare(`UPDATE parking_reservations SET status='Expired' WHERE id=?`).run(p.id);
-      db.prepare(`UPDATE parking_slots SET status='Available', updated_at=? WHERE id=? AND status='Reserved'`).run(now, p.slot_id);
-      addViolation(p.user_id, 1, `Personal parking reservation was not used within the ${config.parking.arrivalGraceMinutes}-minute arrival grace period.`, 'parking', p.id);
+      db.prepare(`UPDATE parking_reservations SET status='Expired' WHERE id=? AND status='Confirmed'`).run(p.id);
+      // No point when the slot was still taken by another vehicle, so the student could not check in (BR-57).
+      const slot = db.prepare('SELECT status, current_vehicle_id FROM parking_slots WHERE id=?').get(p.slot_id);
+      const blocked = slot && slot.status === 'Occupied' && slot.current_vehicle_id !== p.vehicle_id;
+      if (!blocked) addViolation(p.user_id, 1, `Personal parking reservation was not used within the ${config.parking.arrivalGraceMinutes}-minute arrival grace period.`, 'parking', p.id);
       auditChange('ParkingReservation', p.id, 'PARKING_RESERVATION_EXPIRED', {}, 'system');
       notify({ userId: p.user_id, kind: 'parking_expired', entityType: 'ParkingReservation', entityId: p.id, severity: 'warning',
         title: 'Parking reservation expired', message: 'You did not arrive in time. The slot was released.' });

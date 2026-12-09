@@ -52,7 +52,7 @@ test('UC-005/006/007: booking, pickup, low-battery return and automatic queueing
   assert.ok(db.prepare(`SELECT id FROM charging_requests WHERE vehicle_id=? AND request_type='shared_automatic' AND status IN ('Queued','Assigned')`).get(vehicle.id));
 });
 
-test('UC-008: personal parking reservation occupies and releases a Personal slot on cancellation', () => {
+test('UC-008: a personal parking reservation takes a window on the slot timeline and cancelling frees it', () => {
   const student=addUser('Student');
   const vehicle=addVehicle({kind:'personal',hubId:'hub-library',ownerId:student.id,battery:54});
   const slot=db.prepare(`SELECT * FROM parking_slots WHERE hub_id='hub-library' AND slot_type='Personal' AND status='Available' LIMIT 1`).get();
@@ -61,7 +61,7 @@ test('UC-008: personal parking reservation occupies and releases a Personal slot
   const start=day, end=new Date(day.getTime()+120*60000);
   const reservation=createReservation({user:student,vehicleId:vehicle.id,hubId:'hub-library',slotId:slot.id,startAt:start.toISOString(),endAt:end.toISOString()});
   assert.equal(reservation.status,'Confirmed');
-  assert.equal(db.prepare('SELECT status FROM parking_slots WHERE id=?').get(slot.id).status,'Reserved');
+  assert.equal(db.prepare('SELECT status FROM parking_slots WHERE id=?').get(slot.id).status,'Available','the physical status does not change at booking');
   cancelReservation({user:student,reservationId:reservation.id});
   assert.equal(db.prepare('SELECT status FROM parking_slots WHERE id=?').get(slot.id).status,'Available');
 });

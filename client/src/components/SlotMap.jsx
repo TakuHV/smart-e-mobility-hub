@@ -16,8 +16,10 @@ const STATE = {
   'Out of Service': { cls: 'out', label: 'Out of service' }
 };
 // A Shared slot is only ever "Reserved" while its shared vehicle is away charging (BR-39: the slot is kept for it).
+// A Personal slot stays physically free until the vehicle arrives; the server marks it reserved_now while a reservation is due.
 const CHARGING = { cls: 'charging', label: 'Vehicle charging' };
-const stateOf = slot => (slot.slot_type === 'Shared' && slot.status === 'Reserved' ? CHARGING : STATE[slot.status] || STATE.Available);
+const stateOf = slot => (slot.slot_type === 'Shared' && slot.status === 'Reserved' ? CHARGING
+  : slot.reserved_now ? STATE.Reserved : STATE[slot.status] || STATE.Available);
 // "hub-central-S12" → "S12"
 const shortCode = code => String(code).split('-').pop();
 
@@ -46,7 +48,7 @@ export default function SlotMap({ hubId, refreshSeconds = 15, showOwner = false 
       if (!list.length) return null;
       const taken = list.filter(s => s.status === 'Occupied').length;
       const charging = list.filter(s => stateOf(s) === CHARGING).length;
-      const reserved = list.filter(s => s.status === 'Reserved').length - charging;
+      const reserved = list.filter(s => stateOf(s) === STATE.Reserved).length;
       return <div className="slot-group" key={g.type}>
         <div className="slot-group-head"><strong>{g.title}</strong><span>{taken} occupied{charging ? ` · ${charging} charging` : ''}{reserved ? ` · ${reserved} reserved` : ''} · {list.length} total</span></div>
         <div className="slot-grid">{list.map(s => {
@@ -55,7 +57,7 @@ export default function SlotMap({ hubId, refreshSeconds = 15, showOwner = false 
           const Tag = canOpen ? 'button' : 'div';
           return <Tag key={s.id} {...(canOpen ? { type: 'button', onClick: () => setPicked(picked === s.id ? null : s.id) } : {})}
             className={`slot-tile ${st.cls}${canOpen ? ' clickable' : ''}${picked === s.id ? ' picked' : ''}`} title={`${shortCode(s.code)} · ${st.label}`} aria-label={`${s.code}: ${st.label}`}>
-            <span>{shortCode(s.code)}</span>{st === CHARGING ? <i aria-hidden="true">⚡</i> : s.status === 'Occupied' ? <i aria-hidden="true">🛵</i> : s.status === 'Reserved' && <i aria-hidden="true">🕒</i>}
+            <span>{shortCode(s.code)}</span>{st === CHARGING ? <i aria-hidden="true">⚡</i> : s.status === 'Occupied' ? <i aria-hidden="true">🛵</i> : st === STATE.Reserved && <i aria-hidden="true">🕒</i>}
           </Tag>;
         })}</div>
         {(() => { const s = list.find(x => x.id === picked); return s && <div className="slot-owner" role="status">

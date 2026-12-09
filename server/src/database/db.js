@@ -28,6 +28,38 @@ try {
   throw new Error(`Could not apply schema.sql (${error.message}). If the schema changed, delete ${databasePath} and its -wal/-shm files to reseed the demo data.`, { cause: error });
 }
 
+// Hand-off outcomes (feedback 14 on Submission #3): an older database has a status CHECK with Pending and Completed only.
+// SQLite cannot change a CHECK in place, so the table is rebuilt once with its rows (the old rows keep their status).
+{
+  const sql = db.prepare(`SELECT sql FROM sqlite_master WHERE type='table' AND name='recommendation_handoffs'`).get()?.sql || '';
+  if (!sql.includes('Partly Completed')) {
+    const hasNote = sql.includes('outcome_note');
+    db.exec(`PRAGMA foreign_keys = OFF;
+      BEGIN;
+      CREATE TABLE recommendation_handoffs_v2 (
+        id TEXT PRIMARY KEY,
+        recommendation_id TEXT NOT NULL REFERENCES recommendations(id),
+        target_workflow TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending','Completed','Partly Completed','Failed','Cancelled')),
+        prefilled_payload_json TEXT NOT NULL,
+        created_by TEXT NOT NULL REFERENCES users(id),
+        created_at TEXT NOT NULL,
+        completed_at TEXT,
+        outcome_note TEXT);
+      INSERT INTO recommendation_handoffs_v2 (id,recommendation_id,target_workflow,status,prefilled_payload_json,created_by,created_at,completed_at${hasNote ? ',outcome_note' : ''})
+        SELECT id,recommendation_id,target_workflow,status,prefilled_payload_json,created_by,created_at,completed_at${hasNote ? ',outcome_note' : ''} FROM recommendation_handoffs;
+      DROP TABLE recommendation_handoffs;
+      ALTER TABLE recommendation_handoffs_v2 RENAME TO recommendation_handoffs;
+      COMMIT;
+      PRAGMA foreign_keys = ON;`);
+  }
+}
+
+// Parking model change (feedback on Submission #3): a reservation no longer marks its Personal slot Reserved and a slot
+// may carry several reservations. An older database drops the one-reservation-per-slot index and frees such slots.
+db.exec(`DROP INDEX IF EXISTS ux_pending_reservation_per_slot;
+  UPDATE parking_slots SET status='Available' WHERE slot_type='Personal' AND status='Reserved' AND current_vehicle_id IS NULL;`);
+
 // A database file created by an earlier version keeps its old tables, so columns added later are added here (CREATE TABLE IF NOT EXISTS does not).
 function addColumnIfMissing(table, column, definition) {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(row => row.name);

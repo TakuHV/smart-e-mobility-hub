@@ -1,5 +1,5 @@
 import { db, transaction, makeId, nowIso } from '../database/db.js';
-import { HttpError, requireValue, requireRole, auditChange } from './commonService.js';
+import { HttpError, requireValue, requireRole, auditChange, restingVehicleStatus } from './commonService.js';
 import { config } from '../config.js';
 import { now as clockNow } from '../clock.js';
 import { notify, notifyOperators } from './notificationService.js';
@@ -145,7 +145,7 @@ export function resolveIncident({ user, incidentId, note = '', restore = true })
       const vehicle = db.prepare('SELECT * FROM vehicles WHERE id=?').get(incident.vehicle_id);
       if (vehicle?.status === 'Out of Service') {
         const low = vehicle.battery_level < config.booking.minimumBatteryToBookPercent;
-        db.prepare(`UPDATE vehicles SET status=?, updated_at=? WHERE id=?`).run(low ? 'Needs Charging' : 'Available', now, vehicle.id);
+        db.prepare(`UPDATE vehicles SET status=?, updated_at=? WHERE id=?`).run(restingVehicleStatus(vehicle.battery_level), now, vehicle.id);
         if (low && vehicle.kind === 'shared' && vehicle.hub_id) enqueueSharedVehicle(vehicle.id, vehicle.hub_id);
         effects.push(`${vehicle.plate} is back in service${low ? ' and was added to the charging queue' : ''}.`);
       }

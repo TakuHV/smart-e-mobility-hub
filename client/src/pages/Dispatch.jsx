@@ -32,7 +32,7 @@ export default function Dispatch() {
     try { await call(); setSuccess(message); await load(true); } catch (e) { setError(e.message); }
   }
   const create = (body, msg = 'Redistribution task created.') => run(() => api('/redistribution/tasks', { method: 'POST', body }), msg);
-  const step = (id, action, msg) => run(() => api(`/redistribution/tasks/${id}/${action}`, { method: 'POST', body: {} }), msg);
+  const step = (id, action, msg, body = {}) => run(() => api(`/redistribution/tasks/${id}/${action}`, { method: 'POST', body }), msg);
 
   const redirect = (body, msg = 'Students have been asked to use the other Hub.') => run(() => api('/redistribution/user-redirects', { method: 'POST', body }), msg);
   const allVehicles = data.hubs.flatMap(h => h.bookableVehicles.map(v => ({ ...v, hubId: h.id, hubName: h.name })));
@@ -96,7 +96,9 @@ export default function Dispatch() {
           <td className="actions"><div className="button-row">
             {t.status === 'Requested' && <button className="button small primary" onClick={() => step(t.id, 'start', 'Move started.')}>Start</button>}
             {t.status === 'In Progress' && <button className="button small primary" onClick={() => step(t.id, 'done', 'Vehicle delivered.')}>Delivered</button>}
-            <button className="button small ghost" onClick={() => step(t.id, 'cancel', 'Task cancelled.')}>Cancel</button>
+            {t.status === 'Requested' && <button className="button small ghost" onClick={() => step(t.id, 'cancel', 'Task cancelled.')}>Cancel</button>}
+            {t.status === 'In Progress' && <button className="button small ghost" title="The move cannot be finished; the vehicle went back to its source Hub" onClick={() => step(t.id, 'cancel', 'Move stopped. The vehicle is back at its source Hub and the destination slot is free again.', { outcome: 'returned' })}>Returned to source</button>}
+            {t.status === 'In Progress' && <button className="button small ghost" title="The vehicle broke down on the way" onClick={() => step(t.id, 'cancel', 'Move stopped. The vehicle is Out of Service and an incident was opened.', { outcome: 'vehicle_fault' })}>Vehicle fault</button>}
           </div></td></tr>)}</tbody>
       </table></div>}
     </section>

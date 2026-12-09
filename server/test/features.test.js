@@ -354,7 +354,7 @@ test('UC-018: redistribution reserves a destination slot, keeps the vehicle unbo
 
   startTask({ user: operator, taskId: task.id });
   assert.equal(row('SELECT status FROM parking_slots WHERE id=?', fromSlots[0]).status, 'Available');
-  fail(() => cancelTask({ user: operator, taskId: task.id }), 409); // it already left
+  fail(() => cancelTask({ user: operator, taskId: task.id, outcome: 'lost' }), 400); // on the way: the outcome must be returned or vehicle_fault
 
   const done = completeTask({ user: operator, taskId: task.id });
   assert.equal(done.status, 'Done');
@@ -747,14 +747,15 @@ test('A booked shared vehicle leaves its charger and is never displaced', () => 
   assert.ok(other);
 });
 
-test('Booking ahead: the pickup time and the 15-minute hold start at the chosen time; the minimum battery is 30%', () => {
+test('Booking ahead: any pickup time up to 30 minutes ahead; the 15-minute hold starts at the chosen time; the minimum battery is 30%', () => {
   const student = addUser('Student');
   const hub = makeHub();
   const low = sharedAtHub(hub, 25);
   fail(() => createBooking({ user: student, vehicleId: low.id }), 409);
   const ok = sharedAtHub(hub, 80);
-  fail(() => createBooking({ user: student, vehicleId: ok.id, pickupInMinutes: 7 }), 400);
-  const booking = createBooking({ user: student, vehicleId: ok.id, pickupInMinutes: 15 });
+  fail(() => createBooking({ user: student, vehicleId: ok.id, pickupInMinutes: 31 }), 400);
+  fail(() => createBooking({ user: student, vehicleId: ok.id, pickupInMinutes: 7.5 }), 400);
+  const booking = createBooking({ user: student, vehicleId: ok.id, pickupInMinutes: 17 }); // any whole minute up to 30
   const hold = Date.parse(booking.pickup_deadline) - Date.parse(row('SELECT pickup_from FROM bookings WHERE id=?', booking.id).pickup_from);
   assert.equal(hold, config.booking.pickupHoldMinutes * 60000);
   // A student who arrives early may take the vehicle before the chosen time (UC-006).
@@ -762,7 +763,7 @@ test('Booking ahead: the pickup time and the 15-minute hold start at the chosen 
   assert.equal(row('SELECT status FROM vehicles WHERE id=?', ok.id).status, 'In Use');
   const audit = JSON.parse(row(`SELECT details_json FROM audit_logs WHERE entity_id=? AND action='SHARED_VEHICLE_PICKED_UP'`, booking.id).details_json);
   assert.equal(audit.early, true);
-  assert.equal(audit.minutesEarly, 15);
+  assert.equal(audit.minutesEarly, 17);
 });
 
 test('Booking ahead: the hold still ends 15 minutes after the chosen time, and a vehicle that is still charging cannot be taken early', () => {
@@ -1134,7 +1135,7 @@ test('UC-008 early check-in: a student who arrives before the start time can che
   jump(((20 * 60 - vnMinutes) + 24 * 60) % (24 * 60) || 24 * 60);
   const at = minutes => new Date(clockNow() + minutes * 60000).toISOString();
   const reservation = createReservation({ user: student, vehicleId: car.id, hubId: hub, slotId: slot, startAt: at(30), endAt: at(90) });
-  assert.equal(row('SELECT status FROM parking_slots WHERE id=?', slot).status, 'Reserved', 'the slot is held from the booking');
+  assert.equal(row('SELECT status FROM parking_slots WHERE id=?', slot).status, 'Available', 'the slot stays free until the vehicle arrives');
   jump(10);                                    // 20 minutes early
   const arrived = arriveReservation({ user: student, reservationId: reservation.id });
   assert.equal(arrived.status, 'In Progress');

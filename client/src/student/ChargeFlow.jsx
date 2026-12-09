@@ -2,25 +2,25 @@ import { useState } from 'react';
 import { api } from '../api';
 import ScanScreen, { ScanIcon } from './QrScan';
 import { qrText } from '../qr';
-import { virtualNow, useClockState, skipDemoSeconds } from '../clock';
+import { virtualNow, useNow, useClockState, skipDemoSeconds } from '../clock';
 import { Countdown, ElapsedBar } from '../components/Timers';
-import { BackHeader, Battery, Choice, Chips, TimeFields, toInt, todayAt, clockText, useLoad, useAction, normalizeVnPlate } from './ui';
+import { BackHeader, Battery, Choice, ClockWheel, fiveMinuteTimes, pickTime, minutesUntil, clockText, useLoad, useAction, normalizeVnPlate } from './ui';
 
-const pad2 = n => String(n).padStart(2, '0');
-const START = [{ value: 0, label: 'Now' }, { value: 5, label: 'In 5 min' }, { value: 10, label: 'In 10 min' }, { value: 15, label: 'In 15 min' }];
+// Charging may start now or at a clock time up to 60 minutes ahead (the server accepts 0 to 60 minutes).
+const MAX_START_AHEAD_MINUTES = 60;
 const hhmm = value => new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 export default function ChargeFlow({ user, onClose }) {
   const { limits } = useClockState();
+  const now = useNow();
   const [data, setData] = useState(null);
   const [step, setStep] = useState(1);
   const [vehicleId, setVehicleId] = useState('');
   const [hubId, setHubId] = useState('');
   const [battery, setBattery] = useState('');   // typed by the student
-  const [startIn, setStartIn] = useState(0);
-  // The time the student needs the vehicle again is typed (24-hour clock); it starts at two hours from now.
-  const [needH, setNeedH] = useState(() => pad2(new Date(virtualNow() + 2 * 3600000).getHours()));
-  const [needM, setNeedM] = useState(() => pad2(new Date(virtualNow() + 2 * 3600000).getMinutes()));
+  const [startAt, setStartAt] = useState(0);   // 0 = now, otherwise the chosen clock time (ms)
+  // The time the student needs the vehicle again is chosen on a time wheel; it starts at two hours from now.
+  const [needAt, setNeedAt] = useState(() => virtualNow() + 2 * 3600000);
   const [message, setMessage] = useState('');
   const [adding, setAdding] = useState(false);
   const [plate, setPlate] = useState('');
@@ -41,19 +41,21 @@ export default function ChargeFlow({ user, onClose }) {
   const active = data.requests.find(r => r.user_id === user.id && ['Queued', 'Assigned', 'Charging'].includes(r.status));
   const moves = data.moves.filter(m => mineIds.has(m.vehicle_id) && ['Requested', 'In Progress'].includes(m.status));
   const vehicle = data.vehicles.find(v => v.id === vehicleId);
-  // The next time on the clock that matches what was typed (a time that has passed today means tomorrow).
+  // Start time: now, or a clock time up to 60 minutes ahead. Needed-at time: any time in the next 24 hours after the start.
+  const startTimes = nowMs => fiveMinuteTimes(nowMs, nowMs + MAX_START_AHEAD_MINUTES * 60000);
+  const start = pickTime(startTimes(now), startAt);
+  // Minutes from now when the request is sent; a time that has passed while choosing counts as now.
+  const startInNow = () => Math.min(MAX_START_AHEAD_MINUTES, minutesUntil(pickTime(startTimes(virtualNow()), startAt), virtualNow()));
+  const needTimes = fiveMinuteTimes((start || now) + 60000, now + 24 * 3600000);
   const needed = () => {
-    const h = toInt(needH), m = toInt(needM);
-    if (Number.isNaN(h) || Number.isNaN(m)) return { error: 'Please type the hour and the minutes.' };
-    const now = virtualNow();
-    let at = todayAt(now, h, m), tomorrow = false;
-    if (at <= now + startIn * 60000 + 60000) { at += 24 * 3600000; tomorrow = true; }
-    return { at, tomorrow };
+    const at = pickTime(needTimes, needAt, false);
+    if (!at) return { error: 'Please choose the time you need your vehicle.' };
+    return { at, tomorrow: new Date(at).toDateString() !== new Date(now).toDateString() };
   };
   const post = (path, text) => run(async () => { await api(path, { method: 'POST', body: {} }); setMessage(text); await load(); });
 
   const batteryNumber = battery === '' ? NaN : Number(battery);
-  const requestBody = () => ({ hubId, vehicleId, batteryLevel: batteryNumber, startInMinutes: startIn, nextRequiredUsageAt: new Date(needed().at).toISOString() });
+  const requestBody = () => ({ hubId, vehicleId, batteryLevel: batteryNumber, startInMinutes: startInNow(), nextRequiredUsageAt: new Date(needed().at).toISOString() });
   // Pressing confirm first checks at once whether the vehicle could be ready in time (class X means it cannot).
   async function join() {
     const check = await run(() => api('/charging/preview', { method: 'POST', body: requestBody() }));
@@ -61,8 +63,7 @@ export default function ChargeFlow({ user, onClose }) {
     if (check) await register();
   }
   const laterTime = () => {
-    const at = new Date(Date.parse(warn.earliestUseAt));
-    setNeedH(pad2(at.getHours())); setNeedM(pad2(at.getMinutes()));
+    setNeedAt(Date.parse(warn.earliestUseAt));   // the wheel moves to the next 5-minute mark
     setWarn(null); setStep(3);
   };
   async function addVehicle() {
@@ -158,10 +159,10 @@ export default function ChargeFlow({ user, onClose }) {
     {step === 3 && <>
       <div className="stu-card"><b>Battery level now (%)</b>
         <div className="time-fields"><label><input inputMode="numeric" value={battery} onFocus={e => e.target.select()} onChange={e => setBattery(e.target.value.replace(/\D/g, '').slice(0, 3))} placeholder="0–100" aria-label="Battery percent"/><small>percent</small></label></div></div>
-      <div className="stu-card"><b>Start charging</b><Chips value={startIn} onChange={setStartIn} options={START}/></div>
-      <div className="stu-card"><b>I need my vehicle at</b><TimeFields clock hour={needH} minute={needM} onHour={setNeedH} onMinute={setNeedM} hourLabel="hour (0–23)" minuteLabel="minute"/></div>
+      <div className="stu-card"><b>Start charging at</b> <small>(now or up to {MAX_START_AHEAD_MINUTES} minutes ahead)</small><ClockWheel times={startTimes(now)} value={start} onChange={setStartAt} label="Charging start"/></div>
+      <div className="stu-card"><b>I need my vehicle at</b><ClockWheel times={needTimes} value={needed().at || 0} onChange={setNeedAt} allowNow={false} label="Needed at"/></div>
       {!batteryOk && <div className="stu-error">Please type the battery level, from 0 to 100.</div>}
-      {n.error ? <div className="stu-error">{n.error}</div> : n.tomorrow && <div className="stu-note">That time has passed today, so it means tomorrow at {clockText(n.at)}.</div>}
+      {n.error ? <div className="stu-error">{n.error}</div> : n.tomorrow && <div className="stu-note">This is tomorrow at {clockText(n.at)}.</div>}
       <button className="stu-btn" disabled={!batteryOk || !!n.error} onClick={() => setStep(4)}>Next</button>
     </>}
     {step === 4 && vehicle && <>
@@ -169,7 +170,7 @@ export default function ChargeFlow({ user, onClose }) {
         <div><small>Vehicle</small><h2>{vehicle.plate}</h2></div>
         <div><small>Hub</small><h2>{data.hubs.find(h => h.id === hubId)?.name}</h2></div>
         <Battery level={batteryNumber}/>
-        <div><small>Charging starts</small><h2>{startIn === 0 ? 'now' : `in ${startIn} minutes`}</h2></div>
+        <div><small>Charging starts</small><h2>{start ? clockText(start) : 'now'}</h2></div>
         <div><small>Needed at</small><h2>{clockText(n.at)}{n.tomorrow ? ' (tomorrow)' : ''}</h2></div>
       </div>
       <div className="stu-note">Your vehicle must be at the Hub when it is time. After you join we show when it should reach 90%, so you know when to come back.</div>

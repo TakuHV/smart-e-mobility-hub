@@ -2,7 +2,8 @@ import { db, transaction, makeId, nowIso } from '../database/db.js';
 import { HttpError, requireValue, auditChange, parseJson } from './commonService.js';
 
 import { config } from '../config.js';
-import { calculatePriority, compareRanked, chargeMinutesNeeded, outranksEnough } from './chargingService.js';
+import { calculatePriority, compareRanked, chargeMinutesNeeded } from './chargingPriority.js';
+import { outranksEnough } from './chargingService.js';
 /*
  * What-if simulation (UC-023, UC-024, UC-025; BR-32, BR-33, BR-34).
  * A run reads a baseline snapshot and writes ONLY simulation_runs, recommendations, recommendation_handoffs
@@ -944,7 +945,7 @@ function liveSlotStats(hubId, slotType) {
 }
 
 // Returns a reason when the recommendation is no longer feasible in the CURRENT network state, otherwise null.
-function validateRecommendationNow(type, payload) {
+export function validateRecommendationNow(type, payload) {
   const openHub = id => db.prepare(`SELECT * FROM hubs WHERE id=? AND status='Open'`).get(id);
   if (type === 'ADJUST_CHARGING' && payload.kind === 'scheduler_weights') {
     // Still useful only while the configured weights are the ones the run compared against.
@@ -1041,6 +1042,33 @@ export function listHandoffs() {
 }
 
 // MVP stand-in for the receiving workflow (UC-018, UC-020, UC-022): the Operator confirms it was carried out.
+/*
+ * A hand-off whose receiving workflow could not be carried out completely (feedback 14 on Submission #3):
+ *  - Partly Completed: part of the work was done; the recommendation counts as Applied, the note says what is missing;
+ *  - Failed or Cancelled: nothing useful was done; the recommendation goes back to Proposed, so the Simulation Operator can
+ *    send it again (it is re-checked against the live state, BR-34) or decline it.
+ */
+export function closeHandoff({ user, handoffId, outcome, note = '' }) {
+  requireValue(user?.role === 'Operator' || user?.role === 'Admin', 403,
+    'Only the Real-time Operations Operator can record the outcome of a receiving workflow.');
+  requireValue(['Partly Completed', 'Failed', 'Cancelled'].includes(outcome), 400, 'outcome must be Partly Completed, Failed or Cancelled.');
+  const text = String(note || '').trim().slice(0, 500);
+  transaction(() => {
+    const now = nowIso();
+    const handoff = db.prepare('SELECT * FROM recommendation_handoffs WHERE id=?').get(handoffId);
+    requireValue(handoff, 404, 'Recommendation hand-off not found.');
+    const open = db.prepare(`SELECT COUNT(*) AS n FROM redistribution_tasks WHERE handoff_id=? AND status IN ('Requested','In Progress')`).get(handoffId).n;
+    requireValue(open === 0, 409, 'Some tasks of this hand-off are still open. Finish or cancel them first.');
+    const closed = db.prepare(`UPDATE recommendation_handoffs SET status=?, completed_at=?, outcome_note=? WHERE id=? AND status='Pending'`)
+      .run(outcome, now, text || null, handoffId);
+    requireValue(closed.changes === 1, 409, 'This hand-off is no longer pending.');
+    db.prepare(`UPDATE recommendations SET status=?, decided_at=? WHERE id=? AND status='Sent for Execution'`)
+      .run(outcome === 'Partly Completed' ? 'Applied' : 'Proposed', now, handoff.recommendation_id);
+    auditChange('RecommendationHandoff', handoffId, 'RECEIVING_WORKFLOW_CLOSED', { outcome, note: text }, user.id);
+  });
+  return db.prepare('SELECT * FROM recommendation_handoffs WHERE id=?').get(handoffId);
+}
+
 export function completeHandoff({ user, handoffId, completionNote = '' }) {
   requireValue(user?.role === 'Operator' || user?.role === 'Admin', 403,
     'Only the Real-time Operations Operator can confirm a receiving workflow completion.');
@@ -1049,7 +1077,7 @@ export function completeHandoff({ user, handoffId, completionNote = '' }) {
     const now = nowIso();
     const handoff = db.prepare('SELECT * FROM recommendation_handoffs WHERE id=?').get(handoffId);
     requireValue(handoff, 404, 'Recommendation hand-off not found.');
-    const done = db.prepare(`UPDATE recommendation_handoffs SET status='Completed', completed_at=? WHERE id=? AND status='Pending'`).run(now, handoffId);
+    const done = db.prepare(`UPDATE recommendation_handoffs SET status='Completed', completed_at=?, outcome_note=? WHERE id=? AND status='Pending'`).run(now, note || null, handoffId);
     requireValue(done.changes === 1, 409, 'This hand-off is no longer pending.');
     db.prepare(`UPDATE recommendations SET status='Applied', decided_at=? WHERE id=? AND status='Sent for Execution'`)
       .run(now, handoff.recommendation_id);

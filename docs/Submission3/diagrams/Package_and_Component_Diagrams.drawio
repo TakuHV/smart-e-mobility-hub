@@ -52,7 +52,7 @@
         <mxCell id="n_R" parent="feat" style="shape=folder;fontStyle=1;tabWidth=22;tabHeight=7;tabPosition=left;html=1;boundedLbl=1;whiteSpace=wrap;fillColor=#FFFFFF;fontSize=14;" value="&lt;b&gt;Reservation&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;font-weight:normal&quot;&gt;server/src/services/&lt;br&gt;vehicleService.js, parkingService.js&lt;/span&gt;" vertex="1">
           <mxGeometry height="140" width="310" x="40" y="235" as="geometry" />
         </mxCell>
-        <mxCell id="n_SC" parent="feat" style="shape=folder;fontStyle=1;tabWidth=22;tabHeight=7;tabPosition=left;html=1;boundedLbl=1;whiteSpace=wrap;fillColor=#FFFFFF;fontSize=14;" value="&lt;b&gt;Smart Charging&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;font-weight:normal&quot;&gt;server/src/services/&lt;br&gt;chargingService.js, batteryModel.js&lt;/span&gt;" vertex="1">
+        <mxCell id="n_SC" parent="feat" style="shape=folder;fontStyle=1;tabWidth=22;tabHeight=7;tabPosition=left;html=1;boundedLbl=1;whiteSpace=wrap;fillColor=#FFFFFF;fontSize=14;" value="&lt;b&gt;Smart Charging&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;font-weight:normal&quot;&gt;server/src/services/&lt;br&gt;chargingService.js, chargingPriority.js,&lt;br&gt;batteryModel.js&lt;/span&gt;" vertex="1">
           <mxGeometry height="140" width="310" x="470" y="235" as="geometry" />
         </mxCell>
         <mxCell id="n_H" parent="feat" style="shape=folder;fontStyle=1;tabWidth=22;tabHeight=7;tabPosition=left;html=1;boundedLbl=1;whiteSpace=wrap;fillColor=#FFFFFF;fontSize=14;" value="&lt;b&gt;Hub &amp;amp; Resource&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;font-weight:normal&quot;&gt;server/src/services/&lt;br&gt;hubService.js, adminService.js&lt;/span&gt;" vertex="1">
@@ -104,9 +104,6 @@
           <mxGeometry height="110" width="250" x="1100" y="1830" as="geometry" />
         </mxCell>
         <mxCell id="e_R_SC" edge="1" parent="1" source="n_R" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=2;fontSize=10;labelBackgroundColor=default;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" target="n_SC" value="">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e_SC_H" edge="1" parent="1" source="n_SC" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=2;fontSize=10;labelBackgroundColor=default;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" target="n_H" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_H_SC" edge="1" parent="1" source="n_H" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=2;fontSize=10;labelBackgroundColor=default;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.72;entryDx=0;entryDy=0;" target="n_SC" value="">
@@ -364,7 +361,7 @@
             <mxPoint x="-27" y="7" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="n_SC" parent="feat" style="html=1;dropTarget=0;whiteSpace=wrap;multiple=0;fillColor=#D7EEF5;align=left;spacingLeft=10;spacingRight=30;verticalAlign=top;spacingTop=4;" value="«Component»&lt;br&gt;&lt;b&gt;Smart Charging&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;&lt;i&gt;(chargingService.js, batteryModel.js)&lt;/i&gt;&lt;br&gt;Personal and shared charging requests, priority&lt;br&gt;score, Charging Scheduler, queue, Holding area,&lt;br&gt;Move Vehicle Requests, charger failure&lt;br&gt;&lt;b&gt;UC-009, UC-021, UC-022&lt;/b&gt;&lt;/span&gt;" vertex="1">
+        <mxCell id="n_SC" parent="feat" style="html=1;dropTarget=0;whiteSpace=wrap;multiple=0;fillColor=#D7EEF5;align=left;spacingLeft=10;spacingRight=30;verticalAlign=top;spacingTop=4;" value="«Component»&lt;br&gt;&lt;b&gt;Smart Charging&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px&quot;&gt;&lt;i&gt;(chargingService.js, chargingPriority.js, batteryModel.js)&lt;/i&gt;&lt;br&gt;Personal and shared charging requests, priority&lt;br&gt;score, Charging Scheduler, queue, Holding area,&lt;br&gt;Move Vehicle Requests, charger failure&lt;br&gt;&lt;b&gt;UC-009, UC-021, UC-022&lt;/b&gt;&lt;/span&gt;" vertex="1">
           <mxGeometry height="140" width="310" x="470" y="235" as="geometry" />
         </mxCell>
         <mxCell id="n_SC_i" parent="n_SC" style="shape=module;jettyWidth=8;jettyHeight=4;" value="" vertex="1">
@@ -418,10 +415,10 @@
         <mxCell id="e_R_SC" edge="1" parent="1" source="n_R" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=2;fontSize=10;labelBackgroundColor=default;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" target="n_SC" value="enqueue vehicle&lt;br&gt;for charging">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_SC_H" edge="1" parent="1" source="n_SC" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=2;fontSize=10;labelBackgroundColor=default;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" target="n_H" value="read chargers,&lt;br&gt;power, slots">
+        <mxCell id="e_SC_H" edge="1" parent="1" source="n_SC" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=2;fontSize=10;labelBackgroundColor=default;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;strokeColor=#999999;dashPattern=2 3;" target="n_H" value="data only: reads hub,&lt;br&gt;charger and slot rows">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e_H_SC" edge="1" parent="1" source="n_H" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=2;fontSize=10;labelBackgroundColor=default;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.72;entryDx=0;entryDy=0;" target="n_SC" value="rank queue">
+        <mxCell id="e_H_SC" edge="1" parent="1" source="n_H" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=2;fontSize=10;labelBackgroundColor=default;exitX=0;exitY=0.72;exitDx=0;exitDy=0;entryX=1;entryY=0.72;entryDx=0;entryDy=0;" target="n_SC" value="rank queue (read-only&lt;br&gt;chargingPriority)">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e_W_SC" edge="1" parent="1" source="n_W" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeWidth=2;fontSize=10;labelBackgroundColor=default;exitX=0.7;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=1;entryDx=0;entryDy=0;" target="n_SC" value="reuse priority&lt;br&gt;scoring">

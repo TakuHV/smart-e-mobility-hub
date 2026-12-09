@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { asyncRoute, requireLogin, requireRoles, pick } from '../middleware/requestContext.js';
 import { listSimulationRuns, getSimulationRun, runSimulation, compareSimulationRuns, getHubBaselineContext,
-  applyRecommendation, declineRecommendation, listHandoffs, completeHandoff } from '../services/simulationService.js';
+  applyRecommendation, declineRecommendation, listHandoffs, completeHandoff, closeHandoff } from '../services/simulationService.js';
 import { HttpError } from '../services/commonService.js';
 
 const MAX_COMPARED_RUNS = 10;
@@ -47,6 +47,9 @@ router.post('/recommendations/:recommendationId/apply', asyncRoute((req, res) =>
 )));
 router.post('/recommendations/:recommendationId/decline', asyncRoute((req, res) => res.json({
   recommendation: declineRecommendation({ user: req.user, recommendationId: req.params.recommendationId })
+})));
+router.post('/handoffs/:handoffId/close', asyncRoute((req, res) => res.json({
+  handoff: closeHandoff({ ...pick(req.body, ['outcome', 'note']), user: req.user, handoffId: req.params.handoffId })
 })));
 router.post('/handoffs/:handoffId/complete', asyncRoute((req, res) => res.json({
   handoff: completeHandoff({

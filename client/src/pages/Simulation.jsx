@@ -433,6 +433,17 @@ export default function Simulation({ user }) {
     } catch (err) { setError(err.message); if (latestRun) await openRun(latestRun.id); }
   }
 
+  async function closeHandoff(id, outcome) {
+    setError(''); setSuccess('');
+    try {
+      await api(`/simulation/handoffs/${id}/close`, { method: 'POST', body: { outcome, note: noteDrafts[id] || '' } });
+      setNoteDrafts(old => { const next = { ...old }; delete next[id]; return next; });
+      setSuccess(outcome === 'Partly Completed' ? 'Hand-off closed as partly completed.' : `Hand-off closed as ${outcome.toLowerCase()}. The recommendation is Proposed again and can be re-sent or declined.`);
+      if (latestRun) await openRun(latestRun.id);
+      await load();
+    } catch (err) { setError(err.message); }
+  }
+
   async function completeHandoff(id) {
     setError(''); setSuccess('');
     try {
@@ -673,13 +684,20 @@ export default function Simulation({ user }) {
       </>)}
 
       {tab === 'handoffs' && (handoffs.length === 0 ? <EmptyState title="No recommendations sent" description="Sending a recommendation creates a pre-filled hand-off to its workflow."/> : <div className="handoff-list sim-handoffs">{handoffs.map(h => <div className="handoff-card" key={h.id}>
-        <div className="handoff-head"><strong>{h.recommendation_title}</strong><StatusBadge value={h.status === 'Completed' ? 'Applied' : 'Sent for Execution'}/></div>
+        <div className="handoff-head"><strong>{h.recommendation_title}</strong><StatusBadge value={h.status === 'Completed' ? 'Applied' : h.status === 'Pending' ? 'Sent for Execution' : h.status}/></div>
         <span className="handoff-target">→ {h.target_workflow}{h.prefilled_payload?.sourceHubName && h.prefilled_payload?.vehicleCount ? ` · ${h.prefilled_payload.vehicleCount} vehicle(s) from ${h.prefilled_payload.sourceHubName}` : ''}{h.prefilled_payload?.targetHubName ? ` · target ${h.prefilled_payload.targetHubName}` : ''}</span>
         <small>{new Date(h.created_at).toLocaleString()}</small>
-        <p>{h.status === 'Pending' ? 'Waiting for the receiving workflow. The recommendation is not Applied yet.' : 'The receiving workflow was confirmed as completed.'}</p>
+        <p>{h.status === 'Pending' ? 'Waiting for the receiving workflow. The recommendation is not Applied yet.'
+          : h.status === 'Completed' ? 'The receiving workflow was confirmed as completed.'
+          : h.status === 'Partly Completed' ? 'The receiving workflow was done in part.' : `The receiving workflow was ${h.status.toLowerCase()}; the recommendation can be sent again.`}{h.outcome_note ? ` ${h.outcome_note}` : ''}</p>
         {h.status === 'Pending' && canConfirm && <div className="sim-handoff-confirm">
           <textarea rows={2} maxLength={500} placeholder="What was done in the receiving workflow (optional)" value={noteDrafts[h.id] || ''} onChange={e => setNoteDrafts(old => ({ ...old, [h.id]: e.target.value }))}/>
-          <button className="button small primary" onClick={() => completeHandoff(h.id)}>Confirm completed</button>
+          <div className="button-row">
+            <button className="button small primary" onClick={() => completeHandoff(h.id)}>Confirm completed</button>
+            <button className="button small secondary" onClick={() => closeHandoff(h.id, 'Partly Completed')}>Partly done</button>
+            <button className="button small ghost" onClick={() => closeHandoff(h.id, 'Failed')}>Failed</button>
+            <button className="button small ghost" onClick={() => closeHandoff(h.id, 'Cancelled')}>Cancel</button>
+          </div>
         </div>}
       </div>)}</div>)}
     </section>

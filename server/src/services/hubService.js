@@ -1,6 +1,6 @@
 import { db, nowIso } from '../database/db.js';
 import { inHubOperatingHours } from './commonService.js';
-import { rankQueue } from './chargingService.js';
+import { rankQueue } from './chargingPriority.js';
 
 import { now as clockNow } from '../clock.js';
 import { config } from '../config.js';
@@ -101,6 +101,16 @@ export function listHubs({ q = '', resourceType = '' } = {}) {
   });
 }
 
+// A Personal slot stays physically Available until its vehicle arrives; a reservation that is due now (from 15 minutes
+// before its start until the arrival grace ends) is shown as reserved in the summary.
+function withDueReservations(row, hubId) {
+  const now = clockNow();
+  const due = db.prepare(`SELECT COUNT(DISTINCT r.slot_id) AS n FROM parking_reservations r JOIN parking_slots p ON p.id=r.slot_id
+    WHERE r.hub_id=? AND r.status='Confirmed' AND r.start_at <= ? AND r.expires_at > ? AND p.status='Available'`)
+    .get(hubId, new Date(now + config.parking.arrivalGraceMinutes * 60000).toISOString(), new Date(now).toISOString()).n;
+  return { ...row, available: row.available - due, reserved: row.reserved + due };
+}
+
 // UC-004. Pass `user` from the route: a Student sees the shared fleet and their own personal vehicles only (BR-07).
 // Without `user` (internal calls) nothing is hidden.
 export function getHubStatus(hubId, user = null) {
@@ -117,6 +127,7 @@ export function getHubStatus(hubId, user = null) {
       SUM(CASE WHEN status='Out of Service' THEN 1 ELSE 0 END) AS out_of_service,
       SUM(CASE WHEN status IN ('Connection Lost','Status Unknown') THEN 1 ELSE 0 END) AS unverified
     FROM parking_slots WHERE hub_id=? GROUP BY slot_type`).all(hubId)
+    .map(row => row.slot_type === 'Personal' ? withDueReservations(row, hubId) : row)
     .map(row => ({ ...row, ...(s.capacity[row.slot_type] ? {
       occupancy_percent: s.capacity[row.slot_type].occupancyPercent, level: s.capacity[row.slot_type].level } : {}) }));
 

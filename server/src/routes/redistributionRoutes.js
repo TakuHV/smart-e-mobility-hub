@@ -13,7 +13,9 @@ router.post('/tasks', asyncRoute((req, res) => res.status(201).json({
 })));
 router.post('/tasks/:taskId/start', asyncRoute((req, res) => res.json({ task: startTask({ user: req.user, taskId: req.params.taskId }) })));
 router.post('/tasks/:taskId/done', asyncRoute((req, res) => res.json({ task: completeTask({ user: req.user, taskId: req.params.taskId }) })));
-router.post('/tasks/:taskId/cancel', asyncRoute((req, res) => res.json({ task: cancelTask({ user: req.user, taskId: req.params.taskId }) })));
+router.post('/tasks/:taskId/cancel', asyncRoute((req, res) => res.json({
+  task: cancelTask({ ...pick(req.body || {}, ['outcome', 'note']), user: req.user, taskId: req.params.taskId })
+})));
 router.post('/handoffs/:handoffId/plan', asyncRoute((req, res) => res.status(201).json({
   tasks: planFromHandoff({ user: req.user, handoffId: req.params.handoffId })
 })));

@@ -131,3 +131,14 @@
 /* Scan icon (student/QrScan.jsx): sits on the text line inside buttons */
 .scan-icon { display: inline-block; vertical-align: -0.28em; margin-right: 6px; }
 .qr-viewfinder .scan-icon { margin: 0; color: #5d7a8d; }
+
+/* Time wheel: scroll to the clock time (hour : minute), like a phone alarm. Five rows are visible; the middle one is chosen. */
+.wheel { position: relative; display: flex; align-items: stretch; height: 220px; border-radius: 20px; background: #fff; overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+.wheel::before { content: ""; position: absolute; left: 6px; right: 6px; top: 88px; height: 44px; border-radius: 14px; background: var(--primary-soft); pointer-events: none; }
+.wheel-col { position: relative; flex: 1; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; outline: none; }
+.wheel-col::-webkit-scrollbar { display: none; }
+.wheel-pad { height: 88px; }
+.wheel-item { height: 44px; display: grid; place-items: center; scroll-snap-align: center; font-size: 24px; color: var(--muted); cursor: pointer; user-select: none; }
+.wheel-item.on { color: var(--primary-strong); font-weight: 800; font-size: 28px; }
+.wheel-sep { position: relative; align-self: center; font-size: 28px; font-weight: 800; color: var(--primary-strong); }

@@ -4,7 +4,7 @@ const palette = {
   Completed: 'green', Done: 'green', Applied: 'green', 'Sent for Execution': 'blue', Proposed: 'violet',
   Declined: 'red', Expired: 'red', Cancelled: 'muted', 'Out of Service': 'red', Stale: 'red', Fresh: 'green',
   Requested: 'amber', Open: 'red', Parked: 'green', Overdue: 'red', Occupied: 'muted', 'In Use': 'blue',
-  Normal: 'green', Warning: 'amber', Critical: 'red', Pending: 'amber', Simulated: 'violet',
+  Normal: 'green', Warning: 'amber', Critical: 'red', Pending: 'amber', Simulated: 'violet', 'Partly Completed': 'amber', Failed: 'red',
   'In Transfer': 'violet', Retired: 'muted', Resolved: 'green', High: 'red', Medium: 'amber', Low: 'muted', 'Open now': 'green', Closed: 'red', 'Class H': 'red', 'Class L': 'muted'
 };
 

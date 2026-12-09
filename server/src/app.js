@@ -69,6 +69,9 @@ app.use((error, _req, res, _next) => {
   if (error?.type === 'entity.too.large') return res.status(413).json({ error: 'The request body is too large.' });
   // Database rules (schema.sql) that fired before a service check did.
   const message = String(error?.message ?? '');
+  if (message.includes('PARKING_WINDOW_OVERLAP')) {
+    return res.status(409).json({ error: 'The parking slot is already booked for an overlapping period (BR-08).' });
+  }
   if (message.includes('UNIQUE constraint failed')) {
     return res.status(409).json({ error: 'Another request changed the same resource first. Please reload and try again.' });
   }

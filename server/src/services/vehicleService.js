@@ -1,5 +1,5 @@
 import { db, transaction, makeId, nowIso } from '../database/db.js';
-import { HttpError, requireValue, getViolationSummary, inHubOperatingHours, auditChange, addViolation } from './commonService.js';
+import { HttpError, requireValue, getViolationSummary, inHubOperatingHours, auditChange, addViolation, restingVehicleStatus } from './commonService.js';
 import { enqueueSharedVehicle, settleBookedChargingVehicles } from './chargingService.js';
 import { notifyOperators } from './notificationService.js';
 
@@ -62,9 +62,15 @@ export function listBookings(user) {
   return user.role === 'Student' ? db.prepare(sql).all(user.id) : db.prepare(sql).all();
 }
 
+// BR-11: a shared vehicle can be booked for a pickup time at most 30 minutes ahead (it is held from the moment of booking).
+const MAX_PICKUP_AHEAD_MINUTES = 30;
+
 // UC-005. Every state-dependent check runs inside the transaction that writes the booking (BR-08, BR-36).
 export function createBooking({ user, vehicleId, destinationHubId = null, pickupInMinutes = 0 }) {
-  requireValue([0, 5, 15, 30].includes(Number(pickupInMinutes)), 400, 'Choose to pick up now, or in 5, 15 or 30 minutes.');
+  // The student picks a pickup time on the clock; the client sends it as whole minutes from now (0 = now), at most 30.
+  const ahead = Number(pickupInMinutes);
+  requireValue(Number.isInteger(ahead) && ahead >= 0 && ahead <= MAX_PICKUP_AHEAD_MINUTES, 400,
+    `Choose a pickup time from now to ${MAX_PICKUP_AHEAD_MINUTES} minutes from now.`);
   requireValue(user?.role === 'Student', 403, 'Only students can book shared vehicles.');
   const restriction = getViolationSummary(user.id);
   requireValue(!restriction.suspended, 403,
@@ -189,7 +195,7 @@ export function returnBooking({ user, bookingId, returnSlotId, hubId, batteryLev
     requireValue(Number.isFinite(rawBattery) && Number.isInteger(Math.round(rawBattery)) && rawBattery >= 0 && rawBattery <= 100, 400, 'Battery level must be between 0 and 100.');
     battery = Math.round(rawBattery);
     lowBattery = battery < config.booking.minimumBatteryToBookPercent;                           // BR-18
-    nextVehicleStatus = reportProblem ? 'Out of Service' : (lowBattery ? 'Needs Charging' : 'Available');
+    nextVehicleStatus = reportProblem ? 'Out of Service' : restingVehicleStatus(battery);
 
     let slotId = returnSlotId;
     if (!slotId) {

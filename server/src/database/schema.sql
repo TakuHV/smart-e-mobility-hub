@@ -279,11 +279,12 @@ CREATE TABLE IF NOT EXISTS recommendation_handoffs (
   id TEXT PRIMARY KEY,
   recommendation_id TEXT NOT NULL REFERENCES recommendations(id),
   target_workflow TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending','Completed')),
+  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending','Completed','Partly Completed','Failed','Cancelled')),
   prefilled_payload_json TEXT NOT NULL,
   created_by TEXT NOT NULL REFERENCES users(id),
   created_at TEXT NOT NULL,
-  completed_at TEXT
+  completed_at TEXT,
+  outcome_note TEXT
 );
 
 /* ---------- Indexes for the queries the services run ---------- */
@@ -313,9 +314,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_active_booking_per_user
   ON bookings(user_id) WHERE status IN ('Confirmed','In Progress','Overdue');
 CREATE UNIQUE INDEX IF NOT EXISTS ux_active_booking_per_vehicle
   ON bookings(vehicle_id) WHERE status IN ('Confirmed','In Progress','Overdue');
--- A slot holds one pending reservation at a time (MVP model, see parkingService).
-CREATE UNIQUE INDEX IF NOT EXISTS ux_pending_reservation_per_slot
-  ON parking_reservations(slot_id) WHERE status IN ('Confirmed','In Progress');
+-- A slot can carry several reservations, but their windows never overlap (BR-08). SQLite has no exclusion constraint,
+-- so two triggers refuse an overlapping insert or move; parkingService adds the 15-minute turnover buffer on top.
+CREATE TRIGGER IF NOT EXISTS parking_reservation_no_overlap_insert BEFORE INSERT ON parking_reservations
+WHEN NEW.status IN ('Confirmed','In Progress') AND EXISTS (SELECT 1 FROM parking_reservations r
+  WHERE r.slot_id = NEW.slot_id AND r.id <> NEW.id AND r.status IN ('Confirmed','In Progress')
+    AND r.start_at < NEW.end_at AND r.end_at > NEW.start_at)
+BEGIN SELECT RAISE(ABORT, 'PARKING_WINDOW_OVERLAP'); END;
+CREATE TRIGGER IF NOT EXISTS parking_reservation_no_overlap_update BEFORE UPDATE OF start_at, end_at, status ON parking_reservations
+WHEN NEW.status IN ('Confirmed','In Progress') AND EXISTS (SELECT 1 FROM parking_reservations r
+  WHERE r.slot_id = NEW.slot_id AND r.id <> NEW.id AND r.status IN ('Confirmed','In Progress')
+    AND r.start_at < NEW.end_at AND r.end_at > NEW.start_at)
+BEGIN SELECT RAISE(ABORT, 'PARKING_WINDOW_OVERLAP'); END;
 -- A vehicle has one active charging request, and sits at one charger at a time.
 CREATE UNIQUE INDEX IF NOT EXISTS ux_active_charge_per_vehicle
   ON charging_requests(vehicle_id) WHERE status IN ('Queued','Assigned','Charging');

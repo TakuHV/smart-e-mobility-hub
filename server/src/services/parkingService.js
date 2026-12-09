@@ -4,6 +4,14 @@ import { HttpError, requireValue, getViolationSummary, inHubOperatingHours, audi
 
 import { now as clockNow } from '../clock.js';
 import { config } from '../config.js';
+import { notifyOperators } from './notificationService.js';
+
+// Parking model (UC-008, feedback on Submission #3): a reservation is a time window on the slot's timeline. The status of
+// a Personal slot is physical only (Available, Occupied, Out of Service); it never becomes Reserved for a booking.
+// One slot can carry several reservations as long as their windows, plus a turnover buffer, do not overlap.
+const MIN = 60000;
+const bufferMs = () => config.parking.overstayGraceMinutes * MIN;   // time for the previous vehicle to leave
+
 function parsePeriod(startAt, endAt) {
   requireValue(startAt && endAt, 400, 'Choose a valid parking start and end time.');
   const start = new Date(startAt);
@@ -13,10 +21,29 @@ function parsePeriod(startAt, endAt) {
   return { start, end };
 }
 
-// A slot that can be offered for a period: no active reservation overlaps it (half-open intervals).
-function slotHasConflict(slotId, startIso, endIso) {
-  return db.prepare(`SELECT id FROM parking_reservations
-    WHERE slot_id=? AND status IN ('Confirmed','In Progress') AND start_at < ? AND end_at > ?`).get(slotId, endIso, startIso);
+// BR-08: an active reservation of the slot whose window, widened by the turnover buffer, overlaps the period.
+// exceptId leaves out the reservation that is being moved (early check-in).
+export function slotHasConflict(slotId, startIso, endIso, exceptId = null) {
+  const endPlus = new Date(Date.parse(endIso) + bufferMs()).toISOString();
+  const startMinus = new Date(Date.parse(startIso) - bufferMs()).toISOString();
+  return db.prepare(`SELECT id, start_at, end_at FROM parking_reservations
+    WHERE slot_id=? AND status IN ('Confirmed','In Progress') AND id<>? AND start_at < ? AND end_at > ?
+    ORDER BY start_at LIMIT 1`).get(slotId, exceptId ?? '', endPlus, startMinus);
+}
+
+// A period that starts within the turnover buffer needs the slot to be physically free now; a later period only
+// needs the slot to be in service and free on its timeline.
+function startsSoon(startMs) {
+  return startMs < clockNow() + bufferMs();
+}
+
+// The reservation that is due at the slot now (from 15 minutes before its start until its arrival grace ends):
+// the map shows the slot as Reserved although its physical status is Available.
+function dueReservation(slotId) {
+  const now = clockNow();
+  return db.prepare(`SELECT id, start_at FROM parking_reservations
+    WHERE slot_id=? AND status='Confirmed' AND start_at <= ? AND expires_at > ?`)
+    .get(slotId, new Date(now + config.parking.arrivalGraceMinutes * MIN).toISOString(), new Date(now).toISOString());
 }
 
 // UC-008 step 4: the compatible Personal slots that are available for the period.
@@ -37,8 +64,10 @@ export function listSlots({ hubId, slotType, startAt, endAt, vehicleType, withOc
     const supported = parseJson(row.supported_vehicle_types_json, []);
     const slot = { ...row, supported_vehicle_types: supported };
     if (vehicleType) slot.fits_vehicle = row.slot_type === 'Personal' && supported.includes(vehicleType);
+    if (row.slot_type === 'Personal') slot.reserved_now = row.status === 'Available' && Boolean(dueReservation(row.id));
     if (period) {
-      slot.available_for_period = row.status === 'Available'
+      slot.available_for_period = row.status !== 'Out of Service'
+        && (row.status === 'Available' || !startsSoon(period.start.getTime()))
         && !slotHasConflict(row.id, period.start.toISOString(), period.end.toISOString());
     }
     return slot;
@@ -55,9 +84,9 @@ export function listReservations(user) {
   return user.role === 'Student' ? db.prepare(sql).all(user.id) : db.prepare(sql).all();
 }
 
-// UC-008. The state-dependent checks run in the same transaction as the writes (BR-08, E2, E3).
-// Model (MVP): a Confirmed reservation marks its slot Reserved (UC-008 step 7), so a slot holds one pending
-// reservation at a time. The period-conflict checks stay as a second line of defence (BR-08).
+// UC-008. The state-dependent checks run in the same transaction as the writes (BR-08, E2, E3). The reservation only
+// takes a window on the slot's timeline: the slot itself stays Available until the vehicle arrives, so it can still be
+// used before the window. The trigger parking_reservation_no_overlap in schema.sql is the last line of defence.
 export function createReservation({ user, vehicleId, hubId, slotId, startAt, endAt }) {
   requireValue(user?.role === 'Student', 403, 'Only students can create personal parking reservations.');
   const restriction = getViolationSummary(user.id);
@@ -90,8 +119,10 @@ export function createReservation({ user, vehicleId, hubId, slotId, startAt, end
     requireValue(slot.slot_type === 'Personal', 400, 'Personal vehicles may use Personal slots only (BR-38).');
     requireValue(parseJson(slot.supported_vehicle_types_json, []).includes(vehicle.vehicle_type), 400,
       'The selected slot does not support this vehicle type (BR-41).');
-    requireValue(slot.status === 'Available', 409, 'The selected parking slot is not available.');
-    requireValue(!slotHasConflict(slotId, startIso, endIso), 409, 'The selected slot has a conflicting reservation (BR-08).');
+    requireValue(slot.status !== 'Out of Service', 409, 'The selected parking slot is out of service.');
+    requireValue(slot.status === 'Available' || !startsSoon(start.getTime()), 409, 'The selected parking slot is in use right now. Choose another slot or a later start.');
+    requireValue(!slotHasConflict(slotId, startIso, endIso), 409,
+      `The selected slot is booked by someone else close to this period; reservations of one slot keep ${config.parking.overstayGraceMinutes} minutes apart (BR-08).`);
     // One reservation waiting for arrival per student, so nobody holds several slots "just in case".
     const waiting = db.prepare(`SELECT id FROM parking_reservations WHERE user_id=? AND status='Confirmed'`).get(user.id);
     requireValue(!waiting, 409, 'You already have a parking reservation waiting for your arrival. Use or cancel it first.');
@@ -110,8 +141,6 @@ export function createReservation({ user, vehicleId, hubId, slotId, startAt, end
         { chargingRequestId: charging.id, chargingFrom: charging.registered_at, chargingUntil: charging.next_required_usage_at });
     }
 
-    const reserved = db.prepare(`UPDATE parking_slots SET status='Reserved', updated_at=? WHERE id=? AND status='Available'`).run(now, slotId);
-    requireValue(reserved.changes === 1, 409, 'The selected slot was just reserved by another request.');
     db.prepare(`INSERT INTO parking_reservations
       (id,user_id,vehicle_id,hub_id,slot_id,status,start_at,end_at,expires_at,created_at)
       VALUES (?,?,?,?,?,'Confirmed',?,?,?,?)`)
@@ -136,13 +165,14 @@ function loadReservationForActor(user, reservationId, ownerMessage) {
 
 export function arriveReservation({ user, reservationId }) {
   let graceElapsed = false;
+  let blocked = null;
   transaction(() => {
     const now = nowIso();
     const reservation = loadReservationForActor(user, reservationId, 'Only the reservation owner can check in.');
     requireValue(reservation.status === 'Confirmed', 409, 'Only a Confirmed parking reservation can be checked in.');
-    // A student who arrives before the start time may check in early (UC-008): the slot has been Reserved for them since
-    // the booking. The whole period moves forward so the booked length stays the same (15 booked minutes = 15 minutes from
-    // check-in). The end only moves earlier, so it never overlaps a later reservation of the slot. Two conditions keep this safe:
+    // A student who arrives before the start time may check in early (UC-008, A10). The whole period moves forward so the
+    // booked length stays the same (15 booked minutes = 15 minutes from check-in). The moved window must still be free on
+    // the slot's timeline, and two more conditions keep this safe:
     if (clockNow() < Date.parse(reservation.start_at)) {
       const hub = db.prepare('SELECT * FROM hubs WHERE id=?').get(reservation.hub_id);
       requireValue(hub?.status === 'Open' && inHubOperatingHours(hub, now), 409,
@@ -155,7 +185,6 @@ export function arriveReservation({ user, reservationId }) {
     if (clockNow() > Date.parse(reservation.expires_at)) {
       // BR-12 / UC-008: not used in time -> Expired, the spot is released, 1 point (BR-52).
       db.prepare(`UPDATE parking_reservations SET status='Expired' WHERE id=? AND status='Confirmed'`).run(reservationId);
-      db.prepare(`UPDATE parking_slots SET status='Available', updated_at=? WHERE id=? AND status='Reserved'`).run(now, reservation.slot_id);
       addViolation(reservation.user_id, 1, `Personal parking reservation was not used within the ${config.parking.arrivalGraceMinutes}-minute arrival grace period.`,
         'parking', reservationId);
       auditChange('ParkingReservation', reservationId, 'PARKING_RESERVATION_EXPIRED', { detectedAt: 'arrival' }, 'system');
@@ -166,12 +195,23 @@ export function arriveReservation({ user, reservationId }) {
     const early = clockNow() < startMs;
     const startAt = early ? now : reservation.start_at;
     const endAt = early ? new Date(Date.parse(now) + (Date.parse(reservation.end_at) - startMs)).toISOString() : reservation.end_at;
+    if (early) {
+      const other = slotHasConflict(reservation.slot_id, startAt, endAt, reservationId);
+      requireValue(!other, 409, `Another student has this slot before your start time. Please check in from ${new Date(reservation.start_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}.`);
+    }
+    // The slot must be physically free: a vehicle of the previous window that has not left yet blocks the check-in.
+    const place = db.prepare('SELECT status, current_vehicle_id, code FROM parking_slots WHERE id=?').get(reservation.slot_id);
+    if (place.status !== 'Available') {
+      blocked = { code: place.code, status: place.status };
+      auditChange('ParkingReservation', reservationId, 'PARKING_SLOT_BLOCKED_AT_ARRIVAL', blocked, user.id);
+      return; // nothing else changes; the Operators are told below
+    }
     const started = db.prepare(`UPDATE parking_reservations SET status='In Progress', arrived_at=?, start_at=?, end_at=? WHERE id=? AND status='Confirmed'`)
       .run(now, startAt, endAt, reservationId);
     requireValue(started.changes === 1, 409, 'The reservation changed. Please reload and try again.');
-    const slot = db.prepare(`UPDATE parking_slots SET status='Occupied', current_vehicle_id=?, updated_at=? WHERE id=? AND status='Reserved'`)
+    const slot = db.prepare(`UPDATE parking_slots SET status='Occupied', current_vehicle_id=?, updated_at=? WHERE id=? AND status='Available'`)
       .run(reservation.vehicle_id, now, reservation.slot_id);
-    requireValue(slot.changes === 1, 409, 'The reserved slot is not available for this vehicle.');
+    requireValue(slot.changes === 1, 409, 'The reserved slot is not free right now.');
     db.prepare(`UPDATE vehicles SET status='Parked', hub_id=?, updated_at=? WHERE id=?`).run(reservation.hub_id, now, reservation.vehicle_id);
     const minutesEarly = Math.max(0, Math.round((startMs - Date.parse(now)) / 60000));
     auditChange('ParkingReservation', reservationId, 'PERSONAL_VEHICLE_ARRIVED', early
@@ -180,6 +220,11 @@ export function arriveReservation({ user, reservationId }) {
   });
   requireValue(!graceElapsed, 409,
     `The ${config.parking.arrivalGraceMinutes}-minute arrival grace period has elapsed. The reservation is now Expired, the spot is released (BR-12).`);
+  if (blocked) {
+    notifyOperators({ kind: 'parking_slot_blocked', entityType: 'ParkingReservation', entityId: reservationId, severity: 'critical',
+      title: 'Reserved slot is blocked', message: `Slot ${blocked.code} is still ${blocked.status.toLowerCase()}; a student with a reservation is waiting.` });
+    throw new HttpError(409, `Slot ${blocked.code} is still taken by another vehicle. The Operators have been told; you get no violation point if the slot stays blocked.`);
+  }
   return db.prepare('SELECT * FROM parking_reservations WHERE id=?').get(reservationId);
 }
 
@@ -217,8 +262,7 @@ export function cancelReservation({ user, reservationId }) {
       'The parking period has already started, so the reservation can no longer be cancelled (BR-13).');
     const cancelled = db.prepare(`UPDATE parking_reservations SET status='Cancelled' WHERE id=? AND status='Confirmed'`).run(reservationId);
     requireValue(cancelled.changes === 1, 409, 'The reservation changed. Please reload and try again.');
-    // BR-15: a cancelled reservation never leaves the slot Reserved.
-    db.prepare(`UPDATE parking_slots SET status='Available', updated_at=? WHERE id=? AND status='Reserved'`).run(now, reservation.slot_id);
+    // BR-15: the slot was never Reserved for the booking, so cancelling only frees the window on its timeline.
     auditChange('ParkingReservation', reservationId, 'PARKING_RESERVATION_CANCELLED', {}, user.id);
   });
   return db.prepare('SELECT * FROM parking_reservations WHERE id=?').get(reservationId);

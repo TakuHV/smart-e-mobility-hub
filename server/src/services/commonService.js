@@ -1,6 +1,7 @@
 import { db, makeId, nowIso } from '../database/db.js';
 
 import { now as clockNow } from '../clock.js';
+import { config } from '../config.js';
 export class HttpError extends Error {
   constructor(status, message, details = undefined) {
     super(message);
@@ -17,6 +18,12 @@ export function requireValue(condition, status, message) {
 // Points expire after 14 days; 5 active points suspend the student from new bookings, parking reservations and charging
 // requests (BR-59) until enough points expire. Set to false to stop recording.
 const RECORD_VIOLATIONS = true;
+
+// Feedback 1 (Submission #3): the status of a shared vehicle that is parked and not booked follows one rule, used by every
+// service that puts a vehicle back to rest (return, end of charging, end of a move, end of a transfer, incident restored).
+export function restingVehicleStatus(battery) {
+  return Number(battery) >= config.booking.minimumBatteryToBookPercent ? 'Available' : 'Needs Charging';
+}
 
 export function addViolation(userId, points, reason, sourceType, sourceId) {
   if (!RECORD_VIOLATIONS || !userId || points <= 0) return;

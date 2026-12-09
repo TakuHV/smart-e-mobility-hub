@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { api } from '../api';
 import ScanScreen, { ScanIcon } from './QrScan';
 import { qrText } from '../qr';
-import { useClockState, useNow } from '../clock';
+import { useClockState, useNow, virtualNow } from '../clock';
 import { Countdown, ElapsedBar } from '../components/Timers';
-import { BackHeader, Battery, Choice, HubBadge, Chips, useLoad, useAction, hubHint } from './ui';
+import { BackHeader, Battery, Choice, HubBadge, ClockWheel, fiveMinuteTimes, pickTime, minutesUntil, useLoad, useAction, hubHint } from './ui';
 
-const PICKUP = [{ value: 0, label: 'Now' }, { value: 5, label: 'In 5 min' }, { value: 15, label: 'In 15 min' }, { value: 30, label: 'In 30 min' }];
+// The pickup time is chosen on a time wheel: now, or a clock time at most 30 minutes ahead (BR-11).
+const MAX_AHEAD_MINUTES = 30;
 const hhmm = value => new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 /*
@@ -17,7 +18,7 @@ const hhmm = value => new Date(value).toLocaleTimeString('en-GB', { hour: '2-dig
 export default function BookFlow({ onClose }) {
   const { limits } = useClockState();
   const now = useNow();
-  const [pickupIn, setPickupIn] = useState(0);
+  const [pickupAt, setPickupAt] = useState(0);   // 0 = now, otherwise the chosen clock time (ms)
   const [data, setData] = useState(null);
   const [step, setStep] = useState(1);
   const [fromHub, setFromHub] = useState('');
@@ -121,9 +122,13 @@ export default function BookFlow({ onClose }) {
   /* ---- Choose: Hub -> vehicle -> destination -> confirm ---- */
   const back = () => (step === 1 ? onClose() : setStep(step - 1));
   const chosen = data.vehicles.find(v => v.id === vehicleId);
+  const pickupTimes = fiveMinuteTimes(now, now + MAX_AHEAD_MINUTES * 60000);
+  const pickup = pickTime(pickupTimes, pickupAt);
   const confirm = async () => {
-    const r = await run(() => api('/vehicles/bookings', { method: 'POST', body: { vehicleId, destinationHubId: toHub, pickupInMinutes: pickupIn } }));
-    if (r) { setPickupIn(0); setStep(1); setFromHub(''); setVehicleId(''); setToHub(''); await load(); window.scrollTo({ top: 0 }); }
+    // A time that has passed while the student was choosing counts as now.
+    const pickupInMinutes = Math.min(MAX_AHEAD_MINUTES, minutesUntil(pickTime(fiveMinuteTimes(virtualNow(), virtualNow() + MAX_AHEAD_MINUTES * 60000), pickupAt), virtualNow()));
+    const r = await run(() => api('/vehicles/bookings', { method: 'POST', body: { vehicleId, destinationHubId: toHub, pickupInMinutes } }));
+    if (r) { setPickupAt(0); setStep(1); setFromHub(''); setVehicleId(''); setToHub(''); await load(); window.scrollTo({ top: 0 }); }
   };
 
   return <>
@@ -146,7 +151,9 @@ export default function BookFlow({ onClose }) {
         <Battery level={chosen.battery_level}/>
         <div><small>To</small><h2>{hubName(toHub)}{toHub === fromHub ? ' (round trip)' : ''}</h2></div>
       </div>
-      <div className="stu-card"><b>When will you pick it up?</b><Chips value={pickupIn} onChange={setPickupIn} options={PICKUP}/></div>
+      <div className="stu-card"><b>What time will you pick it up?</b> <small>(now or up to {MAX_AHEAD_MINUTES} minutes ahead)</small>
+        <ClockWheel times={pickupTimes} value={pickup} onChange={setPickupAt} label="Pickup time"/>
+        <div className="stu-note">{pickup ? <>Pick up at <b>{hhmm(pickup)}</b>.</> : 'Pick up now.'}</div></div>
       <div className="stu-note">After booking you have {limits?.pickupHoldMinutes ?? 15} minutes to pick up the vehicle.</div>
       <button className="stu-btn" disabled={busy} onClick={confirm}>Confirm booking</button>
     </>}

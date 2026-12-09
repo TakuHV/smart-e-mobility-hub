@@ -77,6 +77,11 @@ export function updateHub({ user, hubId, name, powerLimitKw, openTime, closeTime
   requireValue(next.name.length >= 2 && next.name.length <= 60, 400, 'The Hub name must have 2 to 60 characters.');
   requireValue(HHMM.test(next.open) && HHMM.test(next.close), 400, 'Operating hours must be written as HH:MM.');
   requireValue(next.open < next.close, 400, 'The opening time must be earlier than the closing time (same day).');
+  // BR-47: the power of the chargers that are Assigned or Charging must stay within the limit. A lower limit is refused
+  // while it would be exceeded, so a running session is never left above the limit (feedback 12 on Submission #3).
+  const inUse = db.prepare(`SELECT COALESCE(SUM(power_kw),0) AS kw FROM chargers WHERE hub_id=? AND status IN ('Assigned','Charging')`).get(hubId).kw;
+  requireValue(next.power + 1e-6 >= inUse, 409,
+    `${inUse} kW of chargers are in use at this Hub. Set a limit of at least ${inUse} kW, or lower it after those sessions end (BR-47).`);
   db.prepare('UPDATE hubs SET name=?, power_limit_kw=?, open_time=?, close_time=?, status=? WHERE id=?')
     .run(next.name, next.power, next.open, next.close, next.status, hubId);
   auditChange('Hub', hubId, 'HUB_CONFIGURATION_CHANGED', next, user.id);
