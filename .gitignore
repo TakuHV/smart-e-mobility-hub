@@ -5,3 +5,7 @@ data/*.sqlite-shm
 data/*.sqlite-wal
 .env
 .DS_Store
+
+# Temporary files of Word (~$*.docx) and draw.io (*.bkp)
+~$*
+*.bkp

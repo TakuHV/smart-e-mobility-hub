@@ -15,7 +15,8 @@
     "build": "npm run build -w client",
     "start": "npm run start -w server",
     "seed": "npm run seed -w server",
-    "test": "npm run test -w server"
+    "test": "npm run test -w server",
+    "perf": "npm run perf -w server"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
